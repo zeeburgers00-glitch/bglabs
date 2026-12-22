@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 export type JarvisTaskStatus = 'planned' | 'awaiting_approval' | 'rejected';
 
 export type JarvisRisk = 'low' | 'medium' | 'high';
@@ -91,7 +92,7 @@ export function createJarvisPlan(rawGoal: unknown): JarvisTaskPlan {
   const requiresApproval = steps.some((step) => step.requiresApproval);
 
   return {
-    id: `jarvis-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    id: `jarvis-${randomUUID()}`,
     goal,
     status: requiresApproval ? 'awaiting_approval' : 'planned',
     steps,
