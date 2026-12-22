@@ -9,7 +9,8 @@
     "start": "tsx server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "tsx --test server/core/taskPlanner.test.ts server/core/permissionPolicy.test.ts server/core/taskExecution.test.ts server/core/agentFactory.test.ts server/core/auditLog.test.ts server/core/workflowRegistry.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
