@@ -37,3 +37,15 @@ The GitHub file writes succeeded, but tests and TypeScript checks have **not** b
 - Added `server/core/taskExecution.ts` with trusted-handler execution, bounded timeouts, cancellation, and capped in-memory history.
 - Added `server/core/taskExecution.test.ts` covering success, failure, cancellation, timeout, and limits.
 - Expanded the test script. Tests have not yet been run; Phase 1 remains in progress.
+
+
+## Integrated platform slice (Phase 1 foundation + Phase 2 catalog)
+
+- Added a data-driven agent factory/catalog with 900 lightweight reusable profiles across 30 categories. Profiles share the existing runtime and are not 900 concurrent processes.
+- Added manifest validation with bounded tool/capability declarations and step limits.
+- Added a bounded structured in-memory audit log and permission-check audit events.
+- Added `GET /api/jarvis/core/agents`, `GET /api/jarvis/core/agents/:id`, and `GET /api/jarvis/core/audit`.
+- Updated core status to report the new catalog and execution-engine boundary.
+- Added unit tests for catalog filtering, manifest validation, and audit ordering.
+
+**Not yet verified:** test and lint commands have not been run in a local runtime. Agent profiles currently have no external tool permissions by default. The audit log and task execution records are in-memory and reset on restart; persistent storage, real approval tokens, multi-agent execution, and actual browser/file adapters remain unfinished. This is an integrated foundation, not completion of all four phases.
