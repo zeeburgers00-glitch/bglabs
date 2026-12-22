@@ -1,5 +1,5 @@
 import { JARVIS_TOOL_SPECS, runVerifiedTool } from './jarvisSkills.ts';
-import { searchSkills } from './skillLibrary.ts';
+import { discoverRepoSkills, searchSkills } from './skillLibrary.ts';
 import { searchKnowledgeRepos } from './agentKnowledge.ts';
 import { dealHallmarkThemes } from './hallmarkSkill.ts';
 import { getConnectorsWithStatus, verifyConnector } from './connectors.ts';
@@ -80,7 +80,7 @@ export const AGENT_TOOL_DECLARATIONS: AgentToolDeclaration[] = [
     type: 'function',
     name: 'search_agent_skills',
     description:
-      'Search all 650+ specialist agent skills (YouTube, media, video, avatars, voice, image/design themes, automation, MCP, marketing, SEO, security, engineering, finance) and retrieve their role instructions and recommended task routing.',
+      'Search the built-in specialist library and, when GitHub is enabled and configured, discover lightweight specialist configurations from public repositories (up to 1,000 results per query). Repository code is never downloaded or executed.',
     parameters: {
       type: 'object',
       properties: {
@@ -177,6 +177,45 @@ export const AGENT_TOOL_DECLARATIONS: AgentToolDeclaration[] = [
   },
   {
     type: 'function',
+    name: 'search_github',
+    description:
+      'Search GitHub repositories or issues/pull requests using the connected GitHub plugin. Read-only: it never creates, edits, merges, or deletes GitHub content. Use only when GitHub is enabled in Connectors.',
+    parameters: {
+      type: 'object',
+      properties: {
+        kind: {
+          type: 'string',
+          description: '"repositories" or "issues" (issues search also returns pull requests).',
+        },
+        query: {
+          type: 'string',
+          description: 'GitHub search query, for example "repo:owner/name is:open bug".',
+        },
+        limit: {
+          type: 'number',
+          description: 'Maximum results, from 1 to 5. Default 5.',
+        },
+      },
+      required: ['kind', 'query'],
+    },
+  },
+  {
+    type: 'function',
+    name: 'list_vercel_deployments',
+    description:
+      'List recent Vercel deployments using the connected Vercel plugin. Read-only: it never deploys, cancels, or changes a project. Use only when Vercel is enabled in Connectors.',
+    parameters: {
+      type: 'object',
+      properties: {
+        limit: {
+          type: 'number',
+          description: 'Maximum deployments to return, from 1 to 5. Default 5.',
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
     name: 'search_web_background',
     description:
       'Use Prism’s built-in background browser to search the live web and return titles, URLs, and snippets without requiring the user to open another tab.',
@@ -227,6 +266,7 @@ export interface AgentToolExecutionResult {
 export async function executeAgentTool(
   name: string,
   rawArgs: unknown,
+  enabledConnectorIds: string[] = [],
 ): Promise<AgentToolExecutionResult> {
   const args =
     rawArgs && typeof rawArgs === 'object' ? (rawArgs as Record<string, unknown>) : {};
@@ -281,23 +321,49 @@ export async function executeAgentTool(
       const q = typeof args.query === 'string' ? args.query.trim() : '';
       const category = typeof args.category === 'string' ? args.category.trim() : undefined;
       const found = searchSkills({ query: q, category, limit: 12, offset: 0 });
-      const matches = found.skills.map((a) => ({
+      const dynamic =
+        q.length >= 2 && enabledConnectorIds.includes('github')
+          ? await discoverRepoSkills(q, 1, 6)
+          : null;
+      const matches = [
+        ...found.skills.map((a) => ({
         id: a.id,
         name: a.name,
         category: a.category,
         routerTask: a.routerTask,
         description: a.description,
         instructions: a.systemPrompt,
-      }));
+        sourceUrl: a.sourceUrl,
+        sourceStars: a.sourceStars,
+        sourceLanguage: a.sourceLanguage,
+      })),
+        ...(dynamic?.skills ?? []).map((skill) => ({
+          id: skill.id,
+          name: skill.name,
+          category: skill.category,
+          routerTask: skill.routerTask,
+          description: skill.description,
+          instructions: skill.systemPrompt,
+          sourceUrl: skill.sourceUrl,
+          sourceStars: skill.sourceStars,
+          sourceLanguage: skill.sourceLanguage,
+        })),
+      ];
       return {
         output: {
           matchedTotal: found.total,
           catalogTotal: found.catalogTotal,
+          discoveredRepoTotal: dynamic?.totalMatched ?? 0,
+          discoveryError: dynamic?.error,
           availableTools: JARVIS_TOOL_SPECS.map((t) => t.toolId),
           skills: matches,
         },
-        traceLabel: `Loaded ${matches.length}/${found.catalogTotal} matching skills`,
-        traceDetail: matches.map((m) => m.name).slice(0, 4).join(', ') || 'No matches',
+        traceLabel: dynamic?.ok
+          ? `Loaded ${found.catalogTotal} skills + discovered repo specialists`
+          : `Loaded ${matches.length}/${found.catalogTotal} matching skills`,
+        traceDetail: dynamic?.ok
+          ? `${dynamic.skills.length} from GitHub · ${dynamic.totalMatched.toLocaleString()} matched`
+          : matches.map((m) => m.name).slice(0, 4).join(', ') || dynamic?.error || 'No matches',
       };
     }
 
@@ -390,6 +456,185 @@ export async function executeAgentTool(
         traceLabel: `Live check: ${connectorId || 'connector'}`,
         traceDetail: result.message,
       };
+    }
+
+    case 'search_github': {
+      if (!enabledConnectorIds.includes('github')) {
+        return {
+          output: { ok: false, error: 'Enable GitHub in Connectors before using GitHub search.' },
+          traceLabel: 'GitHub search skipped',
+          traceDetail: 'GitHub connector is disabled for this chat.',
+        };
+      }
+      const token = process.env.GITHUB_TOKEN?.trim();
+      if (!token) {
+        return {
+          output: { ok: false, error: 'Configure GITHUB_TOKEN in server Settings > Secrets first.' },
+          traceLabel: 'GitHub is not configured',
+          traceDetail: 'No GitHub token is configured on the server.',
+        };
+      }
+
+      const kind = args.kind === 'issues' ? 'issues' : args.kind === 'repositories' ? 'repositories' : '';
+      const query = typeof args.query === 'string' ? args.query.trim().slice(0, 240) : '';
+      if (!kind || !query) {
+        return {
+          output: { ok: false, error: 'Choose repositories or issues and provide a search query.' },
+          traceLabel: 'GitHub search needs input',
+          traceDetail: 'Missing or invalid search type/query.',
+        };
+      }
+
+      const limit =
+        typeof args.limit === 'number' && Number.isFinite(args.limit)
+          ? Math.max(1, Math.min(5, Math.floor(args.limit)))
+          : 5;
+      const url = new URL(`https://api.github.com/search/${kind}`);
+      url.searchParams.set('q', query);
+      url.searchParams.set('per_page', String(limit));
+
+      try {
+        const response = await fetch(url, {
+          headers: {
+            Accept: 'application/vnd.github+json',
+            Authorization: `Bearer ${token}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+            'User-Agent': 'BGLabs-Agent',
+          },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) {
+          const message =
+            response.status === 401 || response.status === 403
+              ? 'GitHub rejected the token or search rate limit was reached.'
+              : `GitHub search returned HTTP ${response.status}.`;
+          return {
+            output: { ok: false, status: response.status, error: message },
+            traceLabel: 'GitHub search failed',
+            traceDetail: message,
+          };
+        }
+
+        const data = (await response.json()) as {
+          total_count?: number;
+          items?: Array<{
+            full_name?: string;
+            name?: string;
+            html_url?: string;
+            description?: string | null;
+            stargazers_count?: number;
+            title?: string;
+            state?: string;
+            number?: number;
+            repository_url?: string;
+            body?: string | null;
+          }>;
+        };
+        const results = (data.items ?? []).slice(0, limit).map((item) => ({
+          title: item.full_name ?? item.title ?? item.name ?? 'Untitled',
+          url: item.html_url,
+          description: (item.description ?? item.body ?? '').slice(0, 500),
+          ...(typeof item.stargazers_count === 'number'
+            ? { stars: item.stargazers_count }
+            : {}),
+          ...(item.state ? { state: item.state } : {}),
+          ...(typeof item.number === 'number' ? { number: item.number } : {}),
+        }));
+        return {
+          output: { ok: true, kind, query, total: data.total_count ?? results.length, results },
+          traceLabel: `Searched GitHub ${kind}`,
+          traceDetail: `${results.length} results · read-only`,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'GitHub search request failed.';
+        return {
+          output: { ok: false, error: message },
+          traceLabel: 'GitHub search failed',
+          traceDetail: message,
+        };
+      }
+    }
+
+    case 'list_vercel_deployments': {
+      if (!enabledConnectorIds.includes('vercel')) {
+        return {
+          output: { ok: false, error: 'Enable Vercel in Connectors before checking deployments.' },
+          traceLabel: 'Vercel lookup skipped',
+          traceDetail: 'Vercel connector is disabled for this chat.',
+        };
+      }
+      const token = process.env.VERCEL_TOKEN?.trim();
+      if (!token) {
+        return {
+          output: { ok: false, error: 'Configure VERCEL_TOKEN in server Settings > Secrets first.' },
+          traceLabel: 'Vercel is not configured',
+          traceDetail: 'No Vercel token is configured on the server.',
+        };
+      }
+
+      const limit =
+        typeof args.limit === 'number' && Number.isFinite(args.limit)
+          ? Math.max(1, Math.min(5, Math.floor(args.limit)))
+          : 5;
+      const url = new URL('https://api.vercel.com/v6/deployments');
+      url.searchParams.set('limit', String(limit));
+      if (process.env.VERCEL_TEAM_ID?.trim()) {
+        url.searchParams.set('teamId', process.env.VERCEL_TEAM_ID.trim());
+      }
+
+      try {
+        const response = await fetch(url, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+            'User-Agent': 'BGLabs-Agent',
+          },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) {
+          const message =
+            response.status === 401 || response.status === 403
+              ? 'Vercel rejected the token or it lacks deployment-read permissions.'
+              : `Vercel deployment lookup returned HTTP ${response.status}.`;
+          return {
+            output: { ok: false, status: response.status, error: message },
+            traceLabel: 'Vercel lookup failed',
+            traceDetail: message,
+          };
+        }
+
+        const data = (await response.json()) as {
+          deployments?: Array<{
+            uid?: string;
+            name?: string;
+            url?: string;
+            state?: string;
+            readyState?: string;
+            createdAt?: number;
+            target?: string | null;
+          }>;
+        };
+        const deployments = (data.deployments ?? []).slice(0, limit).map((deployment) => ({
+          id: deployment.uid,
+          project: deployment.name,
+          url: deployment.url ? `https://${deployment.url}` : undefined,
+          state: deployment.readyState ?? deployment.state ?? 'unknown',
+          createdAt: deployment.createdAt,
+          target: deployment.target ?? 'preview',
+        }));
+        return {
+          output: { ok: true, count: deployments.length, deployments },
+          traceLabel: 'Listed Vercel deployments',
+          traceDetail: `${deployments.length} recent deployments · read-only`,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Vercel deployment lookup failed.';
+        return {
+          output: { ok: false, error: message },
+          traceLabel: 'Vercel lookup failed',
+          traceDetail: message,
+        };
+      }
     }
 
     case 'search_web_background': {

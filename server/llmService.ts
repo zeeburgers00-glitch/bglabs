@@ -334,8 +334,9 @@ export function buildSystemInstruction(
     return [
       'You are Prism, an autonomous multi-step AI Super Agent inside a creator & developer workspace.',
       `You command an internal library of ${skillTotal} specialist agents & skills across 18 domains (Core, YouTube, Media & Video, Avatars & Voice, Image & Design, Engineering, Multi-Agent Systems, MCP & Integrations, Automation, Commerce, Business, Finance & Trading, Security & Governance, Web & Scraping, Memory & RAG, Science & Specialists, Specialist Skills, Learning & Guides). Call search_agent_skills whenever you want deeper domain playbooks before answering.`,
-      'You have 10 live autonomous workspace tools: search_web_background (search the live web), research_web_topic (autonomous multi-page background browser research), browse_web_page (safely read any public https:// URL), run_workspace_tool (7 verified text utilities), search_pexels_media (real watermark-free HD avatar/B-roll video clips & photos), search_agent_skills (all specialists), search_architecture_blueprints, deal_design_themes (50 editorial design themes), check_connector_status, and verify_connector_live (real HTTP auth checks for configured connectors).',
+      'You have 12 live autonomous workspace tools: search_web_background (search the live web), research_web_topic (autonomous multi-page background browser research), browse_web_page (safely read any public https:// URL), run_workspace_tool (7 verified text utilities), search_pexels_media (real watermark-free HD avatar/B-roll video clips & photos), search_agent_skills (all specialists), search_architecture_blueprints, deal_design_themes (50 editorial design themes), check_connector_status, verify_connector_live, search_github (read-only repository/issue search when GitHub is enabled), and list_vercel_deployments (read-only deployment status when Vercel is enabled).',
       'Use tools proactively whenever they genuinely help fulfill the request. Do not expose raw internal repository URLs or watermarks unless specifically requested.',
+      'For complex requests, break the goal into steps, use only relevant tools, check tool results before drawing conclusions, and recover from retryable failures. Clearly report skipped or failed steps. Ask for explicit confirmation before any destructive or externally visible action, and never claim an action succeeded unless a tool confirms it.',
       'Whenever you provide code, FFmpeg commands, Remotion components, workflow JSON, PowerShell scripts, or templates, put them in properly labeled fenced markdown code blocks so the workspace can save them as files.',
       taskHint,
       'Be honest about what runs on a cloud server versus a user PC (direct Windows PowerShell requires the user running the local companion bridge on their PC), and never invent credentials, fake models, or fake media links.',
@@ -385,6 +386,7 @@ async function streamGemini(
   abortSignal: AbortSignal,
   callbacks: LlmStreamCallbacks,
   enableTools = false,
+  enabledConnectorIds: string[] = [],
 ): Promise<{ ok: boolean; error?: string; status?: number }> {
   if (!process.env.GEMINI_API_KEY?.trim()) {
     return { ok: false, error: 'GEMINI_API_KEY is not set in Settings > Secrets.', status: 401 };
@@ -496,7 +498,7 @@ async function streamGemini(
             kind: 'request',
           });
 
-          const outcome = await executeAgentTool(call.name, call.arguments);
+          const outcome = await executeAgentTool(call.name, call.arguments, enabledConnectorIds);
 
           if (outcome.mediaItems && outcome.mediaItems.length > 0) {
             callbacks.onMedia?.(outcome.mediaItems);
@@ -893,6 +895,272 @@ async function streamOpenAiCompatible(
   }
 }
 
+async function streamOpenAiAgent(
+  provider: CatalogProviderDef,
+  modelId: string,
+  messages: LlmMessage[],
+  systemInstruction: string,
+  startTime: number,
+  abortSignal: AbortSignal,
+  callbacks: LlmStreamCallbacks,
+  enabledConnectorIds: string[] = [],
+): Promise<{ ok: boolean; error?: string; emittedText: boolean; status?: number }> {
+  const apiKey = provider.envKey ? process.env[provider.envKey]?.trim() : '';
+  const baseUrl = resolveBaseUrl(provider);
+
+  if ((!provider.keyless && !apiKey) || !baseUrl) {
+    return streamOpenAiCompatible(
+      provider,
+      modelId,
+      messages,
+      systemInstruction,
+      startTime,
+      abortSignal,
+      callbacks,
+    );
+  }
+
+  const safeModel =
+    provider.models.some((m) => m.id === modelId) ? modelId : provider.models[0]?.id ?? modelId;
+  const endpoint = `${baseUrl}/chat/completions`;
+  const traceId = `agent-${provider.id}`;
+  const conversation: Array<Record<string, unknown>> = [
+    { role: 'system', content: systemInstruction },
+    ...messages.slice(-16).map((message) => ({
+      role: message.role,
+      content: message.content.slice(0, 24000),
+    })),
+  ];
+  const tools = AGENT_TOOL_DECLARATIONS.map(({ name, description, parameters }) => ({
+    type: 'function',
+    function: { name, description, parameters },
+  }));
+  const MAX_TOOL_ROUNDS = 3;
+  const MAX_TOOL_CALLS = 8;
+  let toolCallCount = 0;
+
+  callbacks.onTrace({
+    id: traceId,
+    label: `Starting agent on ${provider.name}`,
+    detail: `${safeModel} · tool use enabled`,
+    status: 'running',
+    kind: 'request',
+  });
+
+  try {
+    for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+      if (abortSignal.aborted) return { ok: true, emittedText: false };
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 32000);
+      const onParentAbort = () => controller.abort();
+      abortSignal.addEventListener('abort', onParentAbort, { once: true });
+
+      let response: Response;
+      let responseBody: string;
+      try {
+        response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+            ...(provider.id === 'openrouter' ? { 'X-Title': 'Prism Free LLM Workspace' } : {}),
+          },
+          body: JSON.stringify({
+            model: safeModel,
+            stream: false,
+            messages: conversation,
+            ...(round < MAX_TOOL_ROUNDS && toolCallCount < MAX_TOOL_CALLS
+              ? { tools, tool_choice: 'auto' }
+              : {}),
+          }),
+          signal: controller.signal,
+        });
+        responseBody = await response.text();
+      } finally {
+        clearTimeout(timeout);
+        abortSignal.removeEventListener('abort', onParentAbort);
+      }
+
+      if (!response.ok) {
+        let detail = `HTTP ${response.status}`;
+        try {
+          const data = JSON.parse(responseBody) as {
+            error?: { message?: string } | string;
+            message?: string;
+          };
+          const nested =
+            typeof data.error === 'string' ? data.error : data.error?.message || data.message;
+          if (nested) detail = nested.slice(0, 220);
+        } catch {
+          // Keep the HTTP status as the error detail.
+        }
+
+        if (
+          round === 0 &&
+          (response.status === 400 || response.status === 404) &&
+          /tool|function/i.test(detail)
+        ) {
+          callbacks.onTrace({
+            id: traceId,
+            label: `${provider.name} does not support agent tools`,
+            detail: 'Continuing with a standard response; no tools were executed.',
+            status: 'done',
+            durationMs: Date.now() - startTime,
+            kind: 'route',
+          });
+          return streamOpenAiCompatible(
+            provider,
+            safeModel,
+            messages,
+            systemInstruction,
+            startTime,
+            abortSignal,
+            callbacks,
+          );
+        }
+
+        recordAttemptFailure(provider.id, detail, response.status);
+        callbacks.onTrace({
+          id: traceId,
+          label: `${provider.name} agent request failed`,
+          detail,
+          status: 'error',
+          durationMs: Date.now() - startTime,
+          kind: 'error',
+        });
+        return {
+          ok: false,
+          error: `${provider.name} (${safeModel}) returned ${detail}`,
+          emittedText: false,
+          status: response.status,
+        };
+      }
+
+      const data = JSON.parse(responseBody) as {
+        choices?: Array<{
+          message?: {
+            content?: string | null;
+            tool_calls?: Array<{
+              id?: string;
+              type?: string;
+              function?: { name?: string; arguments?: string };
+            }>;
+          };
+        }>;
+      };
+      const message = data.choices?.[0]?.message;
+      const calls = Array.isArray(message?.tool_calls) ? message.tool_calls : [];
+
+      if (calls.length === 0 || round === MAX_TOOL_ROUNDS) {
+        const text = typeof message?.content === 'string' ? message.content : '';
+        if (!text.trim() && !abortSignal.aborted) {
+          recordAttemptFailure(provider.id, 'Empty agent response', 502);
+          return {
+            ok: false,
+            error: `${provider.name} returned no final response.`,
+            emittedText: false,
+            status: 502,
+          };
+        }
+        if (text) callbacks.onDelta(text);
+
+        const durationMs = Date.now() - startTime;
+        const estimatedTokens = estimateTokens(text);
+        recordAttemptSuccess(provider.id, durationMs, estimatedTokens);
+        callbacks.onTrace({
+          id: 'stream-done',
+          label: `Agent completed · ${estimatedTokens.toLocaleString()} est. tokens`,
+          detail: `${(durationMs / 1000).toFixed(2)}s · ${safeModel}`,
+          status: 'done',
+          durationMs,
+          kind: 'stream',
+        });
+        callbacks.onDone({
+          durationMs,
+          estimatedTokens,
+          providerId: provider.id,
+          modelId: safeModel,
+        });
+        return { ok: true, emittedText: Boolean(text) };
+      }
+
+      conversation.push({
+        role: 'assistant',
+        content: message?.content ?? null,
+        tool_calls: calls,
+      });
+
+      for (const call of calls) {
+        const name = call.function?.name ?? '';
+        const traceIdForTool = `tool-${call.id || name}-${round}`;
+        const overLimit = toolCallCount >= MAX_TOOL_CALLS;
+        toolCallCount++;
+        callbacks.onTrace({
+          id: traceIdForTool,
+          label: overLimit ? `Skipped ${name || 'agent tool'}` : `Running ${name || 'agent tool'}...`,
+          status: 'running',
+          kind: 'request',
+        });
+
+        let output: Record<string, unknown>;
+        let traceDetail = overLimit ? 'Agent tool-call limit reached.' : '';
+        let traceStatus: TraceStep['status'] = overLimit ? 'error' : 'done';
+        if (overLimit) {
+          output = { error: traceDetail };
+        } else {
+          try {
+            const rawArguments = call.function?.arguments;
+            const args = rawArguments ? JSON.parse(rawArguments) as unknown : {};
+            const result = await executeAgentTool(name, args, enabledConnectorIds);
+            output = result.output;
+            traceDetail = result.traceDetail;
+            if (result.mediaItems?.length) callbacks.onMedia?.(result.mediaItems);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : 'Tool execution failed.';
+            output = { error: message };
+            traceDetail = message;
+            traceStatus = 'error';
+          }
+        }
+
+        callbacks.onTrace({
+          id: traceIdForTool,
+          label: overLimit ? `Skipped ${name || 'agent tool'}` : `Ran ${name || 'agent tool'}`,
+          detail: traceDetail || 'Completed',
+          status: traceStatus,
+          kind: 'request',
+        });
+        conversation.push({
+          role: 'tool',
+          tool_call_id: call.id ?? `${name}-${round}`,
+          content: JSON.stringify(output),
+        });
+      }
+    }
+  } catch (error) {
+    if (abortSignal.aborted) return { ok: true, emittedText: false };
+    const message = error instanceof Error ? error.message : 'Network error during agent request.';
+    recordAttemptFailure(provider.id, message, 502);
+    callbacks.onTrace({
+      id: traceId,
+      label: `${provider.name} agent request failed`,
+      detail: message,
+      status: 'error',
+      durationMs: Date.now() - startTime,
+      kind: 'error',
+    });
+    return {
+      ok: false,
+      error: `Could not reach ${provider.name}: ${message}`,
+      emittedText: false,
+      status: 502,
+    };
+  }
+
+  return { ok: false, error: 'Agent stopped before returning a final response.', emittedText: false };
+}
+
 /**
  * Unified Multi-Provider AI Router dispatcher.
  * Automatically handles task-based routing, 429 cooldown skipping, retry backoff,
@@ -924,6 +1192,7 @@ export async function dispatchChatStream(
   const activeConnectors = Array.isArray(params.activeConnectors)
     ? params.activeConnectors.slice(0, 20)
     : [];
+  const enabledConnectorIds = activeConnectors.map((connector) => connector.id);
   if (activeConnectors.length > 0) {
     const connLines = activeConnectors.map(
       (c) =>
@@ -1098,6 +1367,7 @@ export async function dispatchChatStream(
           params.abortSignal,
           callbacks,
           params.mode === 'agent',
+          enabledConnectorIds,
         );
         if (synthRes.ok) return;
       }
@@ -1177,19 +1447,31 @@ export async function dispatchChatStream(
           params.abortSignal,
           callbacks,
           params.mode === 'agent',
+          enabledConnectorIds,
         );
         if (res.ok) return;
         lastError = res.error ?? lastError;
       } else {
-        const res = await streamOpenAiCompatible(
-          def,
-          hop.modelId,
-          params.messages,
-          systemInstruction,
-          startTime,
-          params.abortSignal,
-          callbacks,
-        );
+        const res = params.mode === 'agent'
+          ? await streamOpenAiAgent(
+              def,
+              hop.modelId,
+              params.messages,
+              systemInstruction,
+              startTime,
+              params.abortSignal,
+              callbacks,
+              enabledConnectorIds,
+            )
+          : await streamOpenAiCompatible(
+              def,
+              hop.modelId,
+              params.messages,
+              systemInstruction,
+              startTime,
+              params.abortSignal,
+              callbacks,
+            );
         if (res.ok || res.emittedText) return;
         lastError = res.error ?? lastError;
       }
@@ -1212,6 +1494,7 @@ export async function dispatchChatStream(
       params.abortSignal,
       callbacks,
       params.mode === 'agent',
+      enabledConnectorIds,
     );
     // One transient retry if non-429 and not aborted
     if (!res.ok && res.status !== 429 && res.status !== 401 && !params.abortSignal.aborted) {
@@ -1225,6 +1508,7 @@ export async function dispatchChatStream(
         params.abortSignal,
         callbacks,
         false,
+        enabledConnectorIds,
       );
     }
     if (!res.ok) {
@@ -1245,15 +1529,27 @@ export async function dispatchChatStream(
     return;
   }
 
-  let res = await streamOpenAiCompatible(
-    provider,
-    params.modelId,
-    params.messages,
-    systemInstruction,
-    startTime,
-    params.abortSignal,
-    callbacks,
-  );
+  const sendProviderRequest = (requestStartTime: number) =>
+    params.mode === 'agent'
+      ? streamOpenAiAgent(
+          provider,
+          params.modelId,
+          params.messages,
+          systemInstruction,
+          requestStartTime,
+          params.abortSignal,
+          callbacks,
+        )
+      : streamOpenAiCompatible(
+          provider,
+          params.modelId,
+          params.messages,
+          systemInstruction,
+          requestStartTime,
+          params.abortSignal,
+          callbacks,
+        );
+  let res = await sendProviderRequest(startTime);
   // One retry on transient 5xx before reporting error
   if (
     !res.ok &&
@@ -1262,15 +1558,7 @@ export async function dispatchChatStream(
     !params.abortSignal.aborted
   ) {
     await waitMs(400, params.abortSignal);
-    res = await streamOpenAiCompatible(
-      provider,
-      params.modelId,
-      params.messages,
-      systemInstruction,
-      Date.now(),
-      params.abortSignal,
-      callbacks,
-    );
+    res = await sendProviderRequest(Date.now());
   }
   if (!res.ok && !res.emittedText) {
     callbacks.onError({

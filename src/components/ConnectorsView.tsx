@@ -248,7 +248,8 @@ export function ConnectorsView({
             </h1>
             <p className="mt-1.5 text-[14px] text-slate-600 dark:text-slate-400">
               Enable TikTok, Facebook, YouTube, Vercel, Supabase, automation tools, or your own
-              custom plugins so chat agents know your exact target stack.
+              custom plugins so chat agents know your exact target stack. GitHub search and Vercel
+              deployment status are available as read-only agent tools when enabled and configured.
             </p>
           </div>
 

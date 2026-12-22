@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bot, Check, Loader2, Search, Sparkles, X } from 'lucide-react';
+import { Bot, Check, ExternalLink, Loader2, Search, Sparkles, X } from 'lucide-react';
 import type { ActivePersona } from '../types.ts';
 
 interface SkillApiItem {
@@ -9,6 +9,9 @@ interface SkillApiItem {
   description: string;
   routerTask: ActivePersona['routerTask'];
   systemPrompt: string;
+  sourceUrl?: string;
+  sourceStars?: number;
+  sourceLanguage?: string;
 }
 
 interface SkillCategoryCount {
@@ -37,6 +40,11 @@ export function AgentSquadModal({
   const [catalogTotal, setCatalogTotal] = useState(683);
   const [categories, setCategories] = useState<SkillCategoryCount[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [discovering, setDiscovering] = useState(false);
+  const [discoveryError, setDiscoveryError] = useState<string | null>(null);
+  const [discoveryPage, setDiscoveryPage] = useState(0);
+  const [discoveryHasMore, setDiscoveryHasMore] = useState(false);
+  const [discoveredTotal, setDiscoveredTotal] = useState(0);
 
   const fetchList = useCallback(async (q: string, cat: string) => {
     setLoading(true);
@@ -67,8 +75,47 @@ export function AgentSquadModal({
     }
   }, []);
 
+  const discoverRepos = useCallback(async (page: number) => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setDiscoveryError('Type at least two characters to discover GitHub-based specialists.');
+      return;
+    }
+    setDiscovering(true);
+    setDiscoveryError(null);
+    try {
+      const params = new URLSearchParams({ q, page: String(page) });
+      const response = await fetch(`/api/skills/discover?${params.toString()}`);
+      const data = (await response.json()) as {
+        skills?: SkillApiItem[];
+        totalMatched?: number;
+        page?: number;
+        hasMore?: boolean;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(data.error || 'GitHub repository discovery failed.');
+      const found = Array.isArray(data.skills) ? data.skills : [];
+      setSkills((previous) => {
+        const existing = new Set(previous.map((skill) => skill.id));
+        return [...previous, ...found.filter((skill) => !existing.has(skill.id))];
+      });
+      setDiscoveryPage(data.page ?? page);
+      setDiscoveryHasMore(Boolean(data.hasMore));
+      setDiscoveredTotal(data.totalMatched ?? 0);
+      setTotalMatched((previous) => previous + found.length);
+    } catch (err) {
+      setDiscoveryError(err instanceof Error ? err.message : 'GitHub repository discovery failed.');
+    } finally {
+      setDiscovering(false);
+    }
+  }, [query]);
+
   useEffect(() => {
     if (!open) return;
+    setDiscoveryPage(0);
+    setDiscoveryHasMore(false);
+    setDiscoveredTotal(0);
+    setDiscoveryError(null);
     const timer = setTimeout(() => {
       void fetchList(query, category);
     }, query ? 180 : 0);
@@ -83,6 +130,16 @@ export function AgentSquadModal({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
+
+  const selectSkill = (skill: SkillApiItem) => {
+    onSelectPersona({
+      id: skill.id,
+      name: skill.name,
+      routerTask: skill.routerTask,
+      systemPrompt: skill.systemPrompt,
+    });
+    onClose();
+  };
 
   if (!open) return null;
 
@@ -110,7 +167,7 @@ export function AgentSquadModal({
               </h2>
             </div>
             <p className="text-[12.5px] text-slate-600 dark:text-slate-400">
-              Super Agent automatically activates the top 4 matching specialists on every message — or pick any specialist below to lock it directly into your chat.
+              Super Agent automatically activates matching specialists — or pick one below. Discover up to 1,000 lightweight configurations per GitHub search, 100 at a time; repository code is not downloaded or run.
             </p>
           </div>
           <button
@@ -136,6 +193,37 @@ export function AgentSquadModal({
               autoFocus
             />
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void discoverRepos(1)}
+              disabled={discovering || loading || discoveryPage > 0 || query.trim().length < 2}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-medium glass-surface glass-surface-interactive text-slate-700 dark:text-slate-200 disabled:opacity-45 cursor-pointer"
+            >
+              {discovering ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+              <span>{discovering ? 'Discovering...' : 'Discover skills from GitHub'}</span>
+            </button>
+            {discoveryPage > 0 && (
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {discoveredTotal.toLocaleString()} matching repos · page {discoveryPage}
+              </span>
+            )}
+            {discoveryHasMore && (
+              <button
+                type="button"
+                onClick={() => void discoverRepos(discoveryPage + 1)}
+                disabled={discovering}
+                className="px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-500/10 disabled:opacity-45 cursor-pointer"
+              >
+                Load next 100
+              </button>
+            )}
+          </div>
+          {discoveryError && (
+            <p role="alert" className="text-[11.5px] text-rose-600 dark:text-rose-400">
+              {discoveryError}
+            </p>
+          )}
 
           <div className="flex items-center gap-1.5 overflow-x-auto prism-scroll pb-0.5">
             <button
@@ -194,17 +282,19 @@ export function AgentSquadModal({
                 {skills.map((skill) => {
                   const selected = activePersonaId === skill.id;
                   return (
-                    <button
+                    <div
                       key={skill.id}
-                      type="button"
-                      onClick={() => {
-                        onSelectPersona({
-                          id: skill.id,
-                          name: skill.name,
-                          routerTask: skill.routerTask,
-                          systemPrompt: skill.systemPrompt,
-                        });
-                        onClose();
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => selectSkill(skill)}
+                      onKeyDown={(event) => {
+                        if (
+                          event.target === event.currentTarget &&
+                          (event.key === 'Enter' || event.key === ' ')
+                        ) {
+                          event.preventDefault();
+                          selectSkill(skill);
+                        }
                       }}
                       className={`text-left p-3.5 rounded-2xl transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
                         selected
@@ -224,11 +314,23 @@ export function AgentSquadModal({
                         <div className="text-[10.5px] font-mono text-sky-600 dark:text-sky-400">
                           {skill.category}
                         </div>
+                        {skill.sourceUrl && (
+                          <a
+                            href={skill.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(event) => event.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400 hover:text-sky-500"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            GitHub source{typeof skill.sourceStars === 'number' ? ` · ★ ${skill.sourceStars.toLocaleString()}` : ''}
+                          </a>
+                        )}
                         <p className="text-[11.5px] text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2">
                           {skill.description}
                         </p>
                       </div>
-                    </button>
+                    </div>
                   );
                 })}
               </div>

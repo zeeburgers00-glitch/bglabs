@@ -21,7 +21,7 @@ import {
   JARVIS_TOOL_SPECS,
   runVerifiedTool,
 } from './server/jarvisSkills.ts';
-import { getAllSkills, searchSkills } from './server/skillLibrary.ts';
+import { discoverRepoSkills, getAllSkills, searchSkills } from './server/skillLibrary.ts';
 import { getKnowledgeSummary, searchKnowledgeRepos } from './server/agentKnowledge.ts';
 import { getConnectorsWithStatus, verifyConnector } from './server/connectors.ts';
 import { dealHallmarkThemes, getHallmarkThemes } from './server/hallmarkSkill.ts';
@@ -162,6 +162,17 @@ async function startServer() {
         offset: Number.isFinite(offset) ? offset : 0,
       }),
     );
+  });
+
+  app.get('/api/skills/discover', async (req: Request, res: Response) => {
+    const query = typeof req.query.q === 'string' ? req.query.q : '';
+    const rawPage = Number(req.query.page ?? 1);
+    const result = await discoverRepoSkills(
+      query,
+      Number.isFinite(rawPage) ? rawPage : 1,
+      100,
+    );
+    res.status(result.ok ? 200 : result.error?.includes('GITHUB_TOKEN') ? 503 : 502).json(result);
   });
 
   app.get('/api/jarvis/agents', (_req: Request, res: Response) => {
