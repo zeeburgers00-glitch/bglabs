@@ -30,3 +30,10 @@ The GitHub file writes succeeded, but tests and TypeScript checks have **not** b
 - Expanded the test command to include both core test suites.
 
 **Still not verified locally:** GitHub commits succeeded, but the test suite has not been executed in a local runtime. The permission endpoint is a policy evaluator only; it does not execute actions or mint approval tokens.
+
+
+## Task execution slice
+
+- Added `server/core/taskExecution.ts` with trusted-handler execution, bounded timeouts, cancellation, and capped in-memory history.
+- Added `server/core/taskExecution.test.ts` covering success, failure, cancellation, timeout, and limits.
+- Expanded the test script. Tests have not yet been run; Phase 1 remains in progress.
