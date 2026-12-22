@@ -1,0 +1,151 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered account profile with status control for admin moderation and device summary.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified account email address (PII, restricted to owner and admin)."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "User display name."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional HTTPS avatar URL."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "blocked"],
+          "description": "Account access status controlled exclusively by admins."
+        },
+        "deviceCount": {
+          "type": "number",
+          "description": "Count of registered devices tracked for this user."
+        },
+        "lastDeviceLabel": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Human-readable label of the most recent device."
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Server timestamp when the profile was created."
+        },
+        "lastSeenAt": {
+          "type": "timestamp",
+          "description": "Server timestamp when the user was last active."
+        }
+      },
+      "required": ["uid", "email", "displayName", "status", "deviceCount", "lastDeviceLabel", "createdAt", "lastSeenAt"]
+    },
+    "UserDevice": {
+      "title": "UserDevice",
+      "description": "Registered browser/OS device session recorded under a user profile.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Deterministic device document ID."
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Owning user UID."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Readable device label (e.g. Chrome on Windows)."
+        },
+        "platform": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Operating system name."
+        },
+        "browser": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Browser family name."
+        },
+        "userAgentSummary": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Truncated user-agent string for admin device inspection."
+        },
+        "screen": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Viewport/screen resolution summary."
+        },
+        "timezone": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Client IANA timezone identifier."
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Server timestamp when the device first registered."
+        },
+        "lastSeenAt": {
+          "type": "timestamp",
+          "description": "Server timestamp when the device was last active."
+        }
+      },
+      "required": ["deviceId", "userId", "label", "platform", "browser", "userAgentSummary", "screen", "timezone", "createdAt", "lastSeenAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted marker document granting admin panel privileges.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "timestamp"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles. Readable only by owner or admin. Status field writable only by admin."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/UserDevice" },
+      "description": "Subcollection of registered devices for each user account."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin role marker documents."
+    }
+  }
+}

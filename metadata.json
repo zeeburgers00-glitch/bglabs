@@ -1,0 +1,6 @@
+{
+  "name": "Prism",
+  "description": "Multi-provider AI chat and model comparison workspace powered by the awesome-free-llm-apis catalog with a liquid glass dark UI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

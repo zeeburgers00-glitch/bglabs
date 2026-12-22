@@ -1,0 +1,11 @@
+{
+  "name": "Prism AI Workspace",
+  "short_name": "Prism",
+  "description": "Unified multi-model AI workspace with Fusion consensus, live voice calls, WhatsApp launcher, connectors, and real browser tools.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#05070c",
+  "theme_color": "#05070c",
+  "orientation": "any",
+  "icons": []
+}
