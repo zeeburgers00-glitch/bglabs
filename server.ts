@@ -37,6 +37,7 @@ import { evaluateJarvisPermission } from './server/core/permissionPolicy.ts';
 import { listAgentProfiles, getAgentProfile } from './server/core/agentFactory.ts';
 import { listAuditEvents, recordAuditEvent } from './server/core/auditLog.ts';
 import { TaskExecutionEngine } from './server/core/taskExecution.ts';
+import { listWorkflowTemplates, getWorkflowTemplate } from './server/core/workflowRegistry.ts';
 
 const jarvisExecutionEngine = new TaskExecutionEngine(200);
 
@@ -185,6 +186,20 @@ async function startServer() {
       return;
     }
     res.json({ ok: true, agent: profile });
+  });
+
+  app.get('/api/jarvis/core/workflows', (req: Request, res: Response) => {
+    const query = typeof req.query.q === 'string' ? req.query.q : '';
+    res.json(listWorkflowTemplates(query));
+  });
+
+  app.get('/api/jarvis/core/workflows/:id', (req: Request, res: Response) => {
+    const workflow = getWorkflowTemplate(String(req.params.id || ''));
+    if (!workflow) {
+      res.status(404).json({ ok: false, error: 'Workflow template not found.' });
+      return;
+    }
+    res.json({ ok: true, workflow });
   });
 
   app.get('/api/jarvis/core/audit', (req: Request, res: Response) => {
