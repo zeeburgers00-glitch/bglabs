@@ -33,6 +33,7 @@ import {
 } from './server/browserTool.ts';
 import type { ActiveConnectorPayload, RouterTask } from './src/types.ts';
 import { createJarvisPlan } from './server/core/taskPlanner.ts';
+import { evaluateJarvisPermission } from './server/core/permissionPolicy.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -136,6 +137,26 @@ async function startServer() {
       const message = error instanceof Error ? error.message : 'Invalid task goal.';
       res.status(400).json({ ok: false, error: message });
     }
+  });
+
+  app.post('/api/jarvis/core/permission-check', (req: Request, res: Response) => {
+    const body = req.body ?? {};
+    const capabilities = new Set(['reason', 'research', 'coding', 'file', 'browser', 'security', 'communication']);
+    if (typeof body.capability !== 'string' || !capabilities.has(body.capability)) {
+      res.status(400).json({ ok: false, error: 'A valid capability is required.' });
+      return;
+    }
+    if (typeof body.action !== 'string') {
+      res.status(400).json({ ok: false, error: 'action must be a string.' });
+      return;
+    }
+    const result = evaluateJarvisPermission({
+      capability: body.capability,
+      action: body.action,
+      risk: body.risk === 'low' || body.risk === 'medium' || body.risk === 'high' ? body.risk : undefined,
+      targetOwnedOrAuthorized: body.targetOwnedOrAuthorized === true,
+    });
+    res.json({ ok: true, permission: result });
   });
 
   app.get('/api/jarvis/core/status', (_req: Request, res: Response) => {
