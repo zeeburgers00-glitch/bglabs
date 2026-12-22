@@ -49,3 +49,13 @@ The GitHub file writes succeeded, but tests and TypeScript checks have **not** b
 - Added unit tests for catalog filtering, manifest validation, and audit ordering.
 
 **Not yet verified:** test and lint commands have not been run in a local runtime. Agent profiles currently have no external tool permissions by default. The audit log and task execution records are in-memory and reset on restart; persistent storage, real approval tokens, multi-agent execution, and actual browser/file adapters remain unfinished. This is an integrated foundation, not completion of all four phases.
+
+
+## Cross-phase integrated slice (Phases 2–3 foundation)
+
+- Added a searchable workflow-template registry with 12 starter workflows spanning research, developer work, productivity, defensive security, and operations.
+- Each workflow declares its risk and approval requirement. Templates are metadata and plans only; they are deliberately not executable until a permissioned adapter and approval-token flow exist.
+- Added workflow listing and detail endpoints.
+- Added a GitHub Actions workflow to run the test suite and TypeScript checks on pushes and pull requests.
+
+**Current verification state:** GitHub Actions has not yet returned a run for the new workflow. No test or type-check pass is claimed. Voice/vision integration, persistent memory/audit, real workflow execution, browser/file adapters, UI integration, and end-to-end low-resource validation remain outstanding.
