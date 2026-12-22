@@ -34,6 +34,11 @@ import {
 import type { ActiveConnectorPayload, RouterTask } from './src/types.ts';
 import { createJarvisPlan } from './server/core/taskPlanner.ts';
 import { evaluateJarvisPermission } from './server/core/permissionPolicy.ts';
+import { listAgentProfiles, getAgentProfile } from './server/core/agentFactory.ts';
+import { listAuditEvents, recordAuditEvent } from './server/core/auditLog.ts';
+import { TaskExecutionEngine } from './server/core/taskExecution.ts';
+
+const jarvisExecutionEngine = new TaskExecutionEngine(200);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -156,7 +161,35 @@ async function startServer() {
       risk: body.risk === 'low' || body.risk === 'medium' || body.risk === 'high' ? body.risk : undefined,
       targetOwnedOrAuthorized: body.targetOwnedOrAuthorized === true,
     });
+    recordAuditEvent({
+      actor: 'api-user',
+      action: body.action.slice(0, 160),
+      resource: body.capability,
+      outcome: result.decision === 'allow' ? 'allowed' : result.decision === 'deny' ? 'denied' : 'approval_required',
+    });
     res.json({ ok: true, permission: result });
+  });
+
+  app.get('/api/jarvis/core/agents', (req: Request, res: Response) => {
+    const query = typeof req.query.q === 'string' ? req.query.q : '';
+    const category = typeof req.query.category === 'string' ? req.query.category : '';
+    const limit = Number(req.query.limit ?? 50);
+    const offset = Number(req.query.offset ?? 0);
+    res.json(listAgentProfiles({ query, category, limit, offset }));
+  });
+
+  app.get('/api/jarvis/core/agents/:id', (req: Request, res: Response) => {
+    const profile = getAgentProfile(String(req.params.id || ''));
+    if (!profile) {
+      res.status(404).json({ ok: false, error: 'Agent profile not found.' });
+      return;
+    }
+    res.json({ ok: true, agent: profile });
+  });
+
+  app.get('/api/jarvis/core/audit', (req: Request, res: Response) => {
+    const limit = Number(req.query.limit ?? 100);
+    res.json({ events: listAuditEvents(Number.isFinite(limit) ? limit : 100) });
   });
 
   app.get('/api/jarvis/core/status', (_req: Request, res: Response) => {
