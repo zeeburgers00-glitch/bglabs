@@ -22,3 +22,11 @@ The GitHub file writes succeeded, but tests and TypeScript checks have **not** b
 - Add a bounded task execution state machine with cancellation and timeouts.
 - Connect planning to the existing LLM router with provider-aware selection and explicit fallback rules.
 - Add integration tests and local run instructions.
+
+## Second implementation slice
+- Added `server/core/permissionPolicy.ts` with allow / approval-required / deny decisions.
+- Added `POST /api/jarvis/core/permission-check` for policy evaluation.
+- Added tests for low-risk internal actions, destructive file operations, external communication, authorization checks, harmful cyber requests, and invalid input.
+- Expanded the test command to include both core test suites.
+
+**Still not verified locally:** GitHub commits succeeded, but the test suite has not been executed in a local runtime. The permission endpoint is a policy evaluator only; it does not execute actions or mint approval tokens.
