@@ -32,6 +32,7 @@ import {
   searchWebBackground,
 } from './server/browserTool.ts';
 import type { ActiveConnectorPayload, RouterTask } from './src/types.ts';
+import { createJarvisPlan } from './server/core/taskPlanner.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -124,6 +125,27 @@ async function startServer() {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });
+  });
+
+  // JARVIS Core v1: bounded task planning with approval-aware risk classification.
+  app.post('/api/jarvis/core/plan', (req: Request, res: Response) => {
+    try {
+      const plan = createJarvisPlan(req.body?.goal);
+      res.status(200).json({ ok: true, plan });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Invalid task goal.';
+      res.status(400).json({ ok: false, error: message });
+    }
+  });
+
+  app.get('/api/jarvis/core/status', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      core: 'task-planner-v1',
+      execution: 'planning-only',
+      approvalRequiredFor: ['external actions', 'destructive actions', 'file operations', 'communication'],
+      maxPlanSteps: 8,
+    });
   });
 
   app.get('/api/providers', (_req: Request, res: Response) => {
