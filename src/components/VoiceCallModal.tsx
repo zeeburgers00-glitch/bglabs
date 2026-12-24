@@ -700,8 +700,8 @@ export function VoiceCallModal({
         {/* Header */}
         <div className="px-5 py-4 flex items-center justify-between gap-3 border-b border-slate-900/8 dark:border-white/10 shrink-0">
           <div>
-            <h2 className="text-[16px] font-semibold text-slate-900 dark:text-white tracking-tight">
-              Prism Live Voice Call
+            <h2 className="font-display text-[16px] font-semibold text-slate-900 dark:text-white tracking-tight">
+              BG AI Live Voice Call
             </h2>
             <p className="text-[12px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
               {formatDuration(elapsedSec)} · {useFusion ? 'Multi-Model Fusion' : 'Fast Voice Route'}
@@ -877,7 +877,7 @@ export function VoiceCallModal({
           {transcript.length === 0 ? (
             <div className="text-center text-[13px] text-slate-500 dark:text-slate-400 py-6">
               {speechSupported
-                ? 'Speak naturally — Prism listens, answers aloud, and continues the conversation.'
+                ? 'Speak naturally — BG AI listens, answers aloud, and continues the conversation.'
                 : 'Type below to chat with voice playback.'}
             </div>
           ) : (

@@ -221,7 +221,7 @@ export function MemoryAutomationsView({
                       addMemory();
                     }
                   }}
-                  placeholder="Tell Prism something to always remember (e.g. Reply in Roman Urdu, my niche is tech Shorts)..."
+                  placeholder="Tell BG AI something to always remember (e.g. Reply in Roman Urdu, my niche is tech Shorts)..."
                   className="flex-1 min-w-0 px-3.5 py-2 rounded-xl text-[13.5px] glass-surface text-slate-900 dark:text-white placeholder:text-slate-400 outline-none"
                 />
                 <button
@@ -246,7 +246,7 @@ export function MemoryAutomationsView({
                   No saved memories yet
                 </div>
                 <p className="text-[12.5px] text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                  Add your language preference, business details, channel goals, or workflow rules above — Prism will remember them automatically.
+                  Add your language preference, business details, channel goals, or workflow rules above — BG AI will remember them automatically.
                 </p>
               </div>
             ) : (

@@ -543,7 +543,7 @@ export function retrieveAgentKnowledge(query: string): KnowledgeRetrievalResult 
   });
 
   const contextBlock = [
-    `[Prism Integrated Ecosystem Knowledge — ${ALL_KNOWLEDGE_REPOS.length} unique media, YouTube, image, video, audio & agent repos indexed server-side]`,
+    `[BG AI Integrated Ecosystem Knowledge — ${ALL_KNOWLEDGE_REPOS.length} unique media, YouTube, image, video, audio & agent repos indexed server-side]`,
     'Note: These repositories are indexed as architectural blueprints and tool references (not pre-installed GPU binaries inside this web sandbox). Recommend concrete, copy-ready workflows, scripts, Remotion/FFmpeg/n8n configs, or cloud/API integrations using these tools, and be honest about CPU-only vs GPU requirements.',
     ...sections,
   ].join('\n\n');

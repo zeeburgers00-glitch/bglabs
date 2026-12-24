@@ -1,11 +1,32 @@
 {
-  "name": "Prism AI Workspace",
-  "short_name": "Prism",
-  "description": "Unified multi-model AI workspace with Fusion consensus, live voice calls, WhatsApp launcher, connectors, and real browser tools.",
+  "id": "/",
+  "name": "BG AI Desktop & Workspace",
+  "short_name": "BG AI",
+  "description": "BG AI — Unified AI workspace and installable desktop companion with live screen access, voice emotions, WhatsApp QR, GPS tracking, GitHub Lab, and local PC control.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#05070c",
-  "theme_color": "#05070c",
+  "background_color": "#04070e",
+  "theme_color": "#04070e",
   "orientation": "any",
-  "icons": []
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
 }

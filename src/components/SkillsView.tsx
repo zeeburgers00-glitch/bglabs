@@ -60,7 +60,7 @@ export function SkillsView({
 
   // Verified Tool Runner state
   const [selectedToolId, setSelectedToolId] = useState('text.slugify');
-  const [toolInput, setToolInput] = useState('Prism Liquid Glass AI Workspace');
+  const [toolInput, setToolInput] = useState('BG AI Liquid Glass Workspace');
   const [toolOutput, setToolOutput] = useState<{
     result?: Record<string, string | number>;
     verified: boolean;
@@ -350,8 +350,7 @@ export function SkillsView({
             </h1>
             <p className="mt-1.5 text-[14px] text-slate-600 dark:text-slate-400">
               Specialist agent personas, custom skills, verified text tools, and simulators. In
-              Agent mode, chat autonomously calls workspace tools, media search, design themes, and
-              connector checks.
+              Agent mode, chat autonomously calls workspace tools, GitHub search &amp; repo digest, media search, and design themes.
             </p>
           </div>
         </div>

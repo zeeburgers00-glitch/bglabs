@@ -929,7 +929,7 @@ export async function syncCatalogFromRepo(): Promise<{
   try {
     const res = await fetch(UPSTREAM_DATA_URL, {
       signal: controller.signal,
-      headers: { Accept: 'application/json', 'User-Agent': 'prism-free-llm-workspace' },
+      headers: { Accept: 'application/json', 'User-Agent': 'bg-ai-workspace' },
     });
 
     if (!res.ok) {

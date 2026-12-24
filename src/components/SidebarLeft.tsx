@@ -2,16 +2,18 @@ import { useState, type RefObject } from 'react';
 import {
   Brain,
   Check,
+  Download,
+  GitBranch,
   Globe,
   LogIn,
   LogOut,
   Mail,
   MessageSquarePlus,
+  Monitor,
   Moon,
   PanelLeftClose,
   Pencil,
   PhoneCall,
-  Plug,
   Search,
   Shield,
   Sun,
@@ -40,7 +42,6 @@ interface SidebarLeftProps {
   onToggleTheme: () => void;
   providerCount: number;
   readyCount: number;
-  enabledConnectorCount: number;
   isAdmin: boolean;
   userEmail: string | null;
   userDisplayName: string | null;
@@ -67,7 +68,6 @@ export function SidebarLeft({
   onToggleTheme,
   providerCount: _providerCount,
   readyCount: _readyCount,
-  enabledConnectorCount,
   isAdmin,
   userEmail,
   userDisplayName,
@@ -118,23 +118,25 @@ export function SidebarLeft({
           onClick={() => onChangeView('chat')}
           className="flex items-center gap-2.5 text-slate-900 dark:text-white cursor-pointer whitespace-nowrap shrink-0"
         >
-          <span className="w-7 h-7 rounded-xl glass-surface flex items-center justify-center shrink-0">
+          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500/20 via-indigo-500/20 to-cyan-400/15 border border-sky-400/30 flex items-center justify-center shrink-0">
             <svg
               viewBox="0 0 24 24"
-              className="w-4 h-4 text-slate-900 dark:text-white"
+              className="w-4.5 h-4.5 text-sky-600 dark:text-sky-300"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.8"
+              strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <polygon points="12 3 21 19 3 19" />
-              <line x1="12" y1="3" x2="12" y2="19" />
+              <path d="M5 6h5a3 3 0 0 1 0 6H5V6z" />
+              <path d="M5 12h6a3 3 0 0 1 0 6H5v-6z" />
+              <path d="M19 8.5a4 4 0 0 0-3.2 4 4 4 0 0 0 3.2 4" />
+              <path d="M19 12.5h-2" />
             </svg>
           </span>
-          <span className="text-[17px] font-semibold tracking-tight whitespace-nowrap shrink-0">
-            Prism
+          <span className="font-display text-[18px] font-bold tracking-[-0.02em] whitespace-nowrap shrink-0">
+            BG <span className="text-sky-600 dark:text-sky-400">AI</span>
           </span>
         </button>
 
@@ -149,15 +151,33 @@ export function SidebarLeft({
         </button>
       </div>
 
-      {/* Pure Super Agent Navigation */}
+      {/* Primary Navigation */}
       <div className="px-3 space-y-1 shrink-0">
         <button
           type="button"
           onClick={onNewChat}
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13.5px] font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-900/6 dark:hover:bg-white/8 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
-          <MessageSquarePlus className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
-          <span>Super Agent</span>
+          <MessageSquarePlus className="w-4 h-4 text-sky-500 shrink-0" />
+          <span>New Chat</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onChangeView('desktop')}
+          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[13.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            view === 'desktop'
+              ? 'glass-active text-slate-900 dark:text-white'
+              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-900/6 dark:hover:bg-white/8'
+          }`}
+        >
+          <span className="flex items-center gap-2.5">
+            <Monitor className="w-4 h-4 text-sky-500 shrink-0" />
+            <span>Desktop Live</span>
+          </span>
+          <span className="font-mono text-[10px] font-semibold text-sky-600 dark:text-sky-400">
+            NEW
+          </span>
         </button>
 
         <button
@@ -219,20 +239,15 @@ export function SidebarLeft({
 
         <button
           type="button"
-          onClick={() => onChangeView('connectors')}
-          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[13.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-            view === 'connectors'
+          onClick={() => onChangeView('github')}
+          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            view === 'github'
               ? 'glass-active text-slate-900 dark:text-white'
               : 'text-slate-700 dark:text-slate-300 hover:bg-slate-900/6 dark:hover:bg-white/8'
           }`}
         >
-          <span className="flex items-center gap-2.5">
-            <Plug className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
-            <span>Connectors</span>
-          </span>
-          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-            {enabledConnectorCount}
-          </span>
+          <GitBranch className="w-4 h-4 text-indigo-500 dark:text-indigo-400 shrink-0" />
+          <span>GitHub Lab</span>
         </button>
 
         {isAdmin && (
@@ -371,8 +386,24 @@ export function SidebarLeft({
         )}
       </div>
 
-      {/* Footer Account & Theme Switch */}
+      {/* Footer Advertised Desktop Download + Account & Theme Switch */}
       <div className="p-3 border-t border-slate-900/6 dark:border-white/7 shrink-0 space-y-2">
+        <button
+          type="button"
+          onClick={() => onChangeView('desktop')}
+          className="w-full px-3 py-2.5 rounded-xl bg-gradient-to-r from-sky-500/16 via-indigo-500/14 to-cyan-500/16 hover:from-sky-500/24 hover:to-cyan-500/24 border border-sky-400/30 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+        >
+          <div className="min-w-0">
+            <div className="text-[12.5px] font-semibold text-slate-900 dark:text-white truncate">
+              BG AI Desktop v3.5
+            </div>
+            <div className="text-[10.5px] text-slate-600 dark:text-slate-300 truncate">
+              Full Installer · Pro Lab · QR
+            </div>
+          </div>
+          <Download className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+        </button>
+
         {userEmail ? (
           <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl glass-surface">
             <div className="flex items-center gap-2 min-w-0">

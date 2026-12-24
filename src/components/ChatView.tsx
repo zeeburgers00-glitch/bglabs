@@ -9,14 +9,14 @@ import {
   Copy,
   Download,
   FileText,
+  GitBranch,
   Globe,
   ImagePlus,
   Mic,
   MicOff,
+  Monitor,
   Paperclip,
   PhoneCall,
-  Plug,
-  Plus,
   RotateCcw,
   Square,
   Volume2,
@@ -28,8 +28,6 @@ import type {
   ChatMediaItem,
   ChatMessage,
   ChatMode,
-  ConnectorInfo,
-  CustomConnector,
   ImageAttachment,
   RouterTask,
 } from '../types.ts';
@@ -45,12 +43,6 @@ interface ChatViewProps {
   onRouterTaskChange: (task: RouterTask) => void;
   activePersona: ActivePersona | null;
   onClearPersona: () => void;
-  connectors: ConnectorInfo[];
-  customConnectors: CustomConnector[];
-  enabledConnectorIds: string[];
-  onToggleConnector: (id: string) => void;
-  onAddCustomConnector: (name: string) => void;
-  onOpenConnectors: () => void;
   onSend: (text: string, attachment: ImageAttachment | null) => void;
   onStop: () => void;
   onRetryWithGemini: (userText: string) => void;
@@ -62,9 +54,19 @@ interface ChatViewProps {
   onConnectGmail: () => Promise<boolean>;
   onOpenGmail: () => void;
   onOpenAgentSquad: () => void;
+  onOpenDesktop?: (tab?: 'companion' | 'whatsapp' | 'location' | 'pc' | 'pro') => void;
 }
 
 const SLASH_COMMANDS = [
+  { cmd: '/github', label: 'Search live GitHub AI repositories', action: 'insert' as const, prompt: 'Search GitHub repositories for: ' },
+  { cmd: '/digest', label: 'Analyze & digest any GitHub repo (Gitingest style)', action: 'insert' as const, prompt: 'Digest this GitHub repository and summarize architecture, key files, and how to integrate it: ' },
+  { cmd: '/wisdom', label: 'Extract insights, quotes & actions (Fabric style)', action: 'insert' as const, prompt: 'Apply the Fabric extract_wisdom pattern (Summary, Ideas, Quotes, Actionable Takeaways) to:\n' },
+  { cmd: '/markdown', label: 'Convert HTML or raw web page to clean Markdown', action: 'insert' as const, prompt: 'Convert this HTML or web content into clean structured Markdown:\n' },
+  { cmd: '/mermaid', label: 'Create a Mermaid architecture or flow diagram', action: 'insert' as const, prompt: 'Create a clean Mermaid architecture diagram and explain the key components for: ' },
+  { cmd: '/prd', label: 'Write a crisp Product Requirements Document', action: 'insert' as const, prompt: 'Write a crisp PRD (Goals, User Flows, Scope, Acceptance Criteria, Risks) for: ' },
+  { cmd: '/threat', label: 'STRIDE security threat model & checklist', action: 'insert' as const, prompt: 'Perform a focused STRIDE threat model and security hardening checklist for: ' },
+  { cmd: '/tdd', label: 'Red-Green-Refactor test plan & code', action: 'insert' as const, prompt: 'Create a TDD test plan (failing tests first, then minimal implementation) for: ' },
+  { cmd: '/prompt', label: 'Upgrade a rough prompt into a high-precision spec', action: 'insert' as const, prompt: 'Upgrade and sharpen this prompt with clear role, constraints, and output format:\n' },
   { cmd: '/call', label: 'Start Live AI Voice Call', action: 'call' as const, prompt: '' },
   { cmd: '/gmail', label: 'Open Gmail Workspace inbox', action: 'gmail' as const, prompt: '' },
   { cmd: '/browse', label: 'Search & read live web pages in background', action: 'insert' as const, prompt: 'Use your background browser to search and read the latest pages about: ' },
@@ -83,16 +85,16 @@ const SLASH_COMMANDS = [
 
 const STARTER_PROMPTS = [
   {
+    icon: GitBranch,
+    title: 'GitHub Repo Analyzer',
+    subtitle: 'Search & digest open-source AI repos live',
+    prompt: 'Search GitHub for top open-source AI agent repositories, then digest coderamp-labs/gitingest and explain how to use its architecture ideas.',
+  },
+  {
     icon: Clapperboard,
     title: 'Video & Media Studio',
     subtitle: 'Find HD clips & write a 30s Short script',
     prompt: 'Use your tools to search for vertical portrait creator avatar clips and studio desk B-roll videos, then draft a 30-second YouTube Short script with shot list.',
-  },
-  {
-    icon: Plug,
-    title: 'Connect & Verify Services',
-    subtitle: 'Check live YouTube, GitHub, Vercel & Pexels APIs',
-    prompt: 'Check my real connector status and verify any configured APIs live. Then show me a clean publishing workflow with retries and error handling.',
   },
   {
     icon: Globe,
@@ -117,12 +119,6 @@ export function ChatView({
   onRouterTaskChange,
   activePersona,
   onClearPersona,
-  connectors,
-  customConnectors,
-  enabledConnectorIds,
-  onToggleConnector,
-  onAddCustomConnector,
-  onOpenConnectors,
   onSend,
   onStop,
   onRetryWithGemini,
@@ -130,11 +126,14 @@ export function ChatView({
   onSaveSnippet,
   onAppendMediaMessage,
   onOpenVoiceCall,
-  gmailConnected,
-  onConnectGmail,
+  gmailConnected: _gmailConnected,
+  onConnectGmail: _onConnectGmail,
   onOpenGmail,
   onOpenAgentSquad,
+  onOpenDesktop,
 }: ChatViewProps) {
+  void _gmailConnected;
+  void _onConnectGmail;
   const [input, setInput] = useState('');
   const [attachment, setAttachment] = useState<ImageAttachment | null>(null);
   const [textFile, setTextFile] = useState<{ name: string; content: string; lines: number; kb: string } | null>(null);
@@ -340,7 +339,7 @@ export function ChatView({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `prism-response-${msg.id.slice(-6)}.md`;
+    a.download = `bg-ai-response-${msg.id.slice(-6)}.md`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -434,24 +433,25 @@ export function ChatView({
           {messages.length === 0 ? (
             <div className="min-h-[54dvh] flex flex-col justify-center py-6 sm:py-10 animate-view-fade">
               <div className="max-w-2xl">
-                <h1 className="text-[clamp(1.85rem,4vw,2.75rem)] font-semibold tracking-[-0.03em] text-slate-900 dark:text-white leading-[1.08] text-balance">
-                  Your autonomous
+                <h1 className="font-display text-[clamp(2.1rem,4.6vw,3.15rem)] font-bold tracking-[-0.035em] text-slate-900 dark:text-white leading-[1.04] text-balance">
+                  BG <span className="text-sky-600 dark:text-sky-400">AI</span>
                   <br />
-                  Super Agent.
+                  Your autonomous Super Agent.
                 </h1>
-                <p className="mt-3.5 text-[14.5px] sm:text-[15.5px] leading-relaxed text-slate-600 dark:text-slate-400 max-w-[54ch]">
-                  Multi-model Fusion across Gemini, Groq, OpenAI, xAI Grok &amp; more, persistent
-                  memory, live Gmail, background web browser, real-time voice calls, and 683
-                  specialist agents auto-activated on every prompt.
+                <p className="mt-4 text-[14.5px] sm:text-[15.5px] leading-relaxed text-slate-600 dark:text-slate-400 max-w-[56ch]">
+                  Multi-model Fusion across Gemini, Groq, OpenAI, xAI Grok &amp; more, live GitHub
+                  repo search &amp; digest, MarkItDown web conversion, persistent memory, Gmail,
+                  voice calls, and 691 specialist agents ready on every prompt.
                 </p>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
+                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                  <span>691 specialists · GitHub Digest · 11 live tools · Multi-model Fusion</span>
+                  <span aria-hidden="true" className="hidden sm:inline">·</span>
                   <button
                     type="button"
                     onClick={onOpenAgentSquad}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-surface glass-surface-interactive text-[12px] font-mono text-slate-700 dark:text-slate-200 tracking-tight cursor-pointer"
+                    className="font-sans font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <span>683 specialists · 10 tools · 28 connectors · 26 providers</span>
-                    <span className="text-sky-600 dark:text-sky-400 font-sans font-medium">Browse →</span>
+                    Browse specialists →
                   </button>
                 </div>
               </div>
@@ -484,6 +484,41 @@ export function ChatView({
                   );
                 })}
               </div>
+
+              {onOpenDesktop && (
+                <div className="mt-4 glass-surface rounded-2xl p-4 sm:p-5 border border-sky-400/25 bg-gradient-to-r from-sky-500/10 via-indigo-500/8 to-cyan-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-600 dark:text-sky-300 shrink-0">
+                      <Monitor className="w-5 h-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-display text-[15px] font-bold text-slate-900 dark:text-white leading-snug">
+                        New: BG AI Desktop v3.5 Full Installer (~220–500 MB+)
+                      </div>
+                      <p className="text-[12.5px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                        Electron desktop installer with optional Ollama offline AI, FFmpeg &amp; yt-dlp, Desktop Macros, Clipboard Intelligence, PC Processes, Native TTS &amp; Lock.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onOpenDesktop('companion')}
+                      className="px-3.5 py-2 rounded-xl glass-surface glass-surface-interactive text-[12.5px] font-medium text-slate-800 dark:text-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      Open Live HUD
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenDesktop('pro')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl glass-btn-primary text-[12.5px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Full Installer</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-6 pb-4">
@@ -577,168 +612,6 @@ export function ChatView({
                             </figcaption>
                           </figure>
                         ))}
-                      </div>
-                    )}
-
-                    {/* Inline Claude-style Connector Suggestion Cards */}
-                    {((msg.suggestedConnectorIds && msg.suggestedConnectorIds.length > 0) ||
-                      msg.suggestedCustomConnector) && (
-                      <div className="mt-3 space-y-2">
-                        {(msg.suggestedConnectorIds ?? []).map((cid) => {
-                          const builtin = connectors.find((c) => c.id === cid);
-                          const custom = customConnectors.find((c) => c.id === cid);
-                          const info = builtin ?? custom;
-                          if (!info) return null;
-                          const isGmail = cid === 'gmail';
-                          const isConnected = isGmail
-                            ? gmailConnected
-                            : builtin
-                              ? enabledConnectorIds.includes(builtin.id)
-                              : Boolean(custom?.enabled);
-                          const configured = isGmail ? gmailConnected : builtin ? builtin.configured : false;
-                          const envNote = isGmail
-                            ? gmailConnected
-                              ? 'Live inbox connected'
-                              : 'One-click Google Sign-In'
-                            : info.envKeys.length > 0
-                              ? configured
-                                ? 'Server key ready'
-                                : `Needs key: ${info.envKeys.join(', ')}`
-                              : 'Custom connector';
-
-                          return (
-                            <div
-                              key={cid}
-                              className="glass-surface rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                            >
-                              <div className="flex items-start gap-3 min-w-0">
-                                <div className="w-9 h-9 rounded-xl glass-active flex items-center justify-center shrink-0">
-                                  <Plug className="w-4 h-4 text-slate-800 dark:text-slate-100" />
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <span className="text-[13.5px] font-semibold text-slate-900 dark:text-white">
-                                      {info.name}
-                                    </span>
-                                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      {info.category}
-                                    </span>
-                                    <span
-                                      className={`text-[11px] font-medium ${
-                                        configured
-                                          ? 'text-emerald-600 dark:text-emerald-400'
-                                          : 'text-amber-600 dark:text-amber-400'
-                                      }`}
-                                    >
-                                      {envNote}
-                                    </span>
-                                  </div>
-                                  <p className="text-[12px] text-slate-600 dark:text-slate-400 line-clamp-1 mt-0.5">
-                                    {info.description}
-                                  </p>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-2 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={isGmail ? onOpenGmail : onOpenConnectors}
-                                  className="px-2.5 py-1.5 rounded-lg text-[12px] text-slate-600 dark:text-slate-300 hover:bg-slate-900/6 dark:hover:bg-white/8 cursor-pointer"
-                                >
-                                  {isGmail ? 'Open Inbox' : 'Manage'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (isGmail) {
-                                      if (gmailConnected) {
-                                        onOpenGmail();
-                                      } else {
-                                        void onConnectGmail().catch(() => {
-                                          setVoiceNote('Gmail sign-in was cancelled or blocked.');
-                                        });
-                                      }
-                                    } else {
-                                      onToggleConnector(cid);
-                                    }
-                                  }}
-                                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[12.5px] font-medium cursor-pointer transition-colors ${
-                                    isConnected
-                                      ? 'glass-surface text-emerald-600 dark:text-emerald-400'
-                                      : 'glass-btn-primary'
-                                  }`}
-                                >
-                                  {isConnected ? (
-                                    <>
-                                      <Check className="w-3.5 h-3.5" />
-                                      <span>{isGmail ? 'Connected' : 'Connected'}</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Plug className="w-3.5 h-3.5" />
-                                      <span>{isGmail ? 'Connect Gmail' : 'Connect'}</span>
-                                    </>
-                                  )}
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-
-                        {msg.suggestedCustomConnector && (() => {
-                          const exists = customConnectors.some(
-                            (c) =>
-                              c.name.toLowerCase() === msg.suggestedCustomConnector!.toLowerCase(),
-                          );
-                          return (
-                            <div className="glass-surface rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                              <div className="flex items-start gap-3 min-w-0">
-                                <div className="w-9 h-9 rounded-xl glass-active flex items-center justify-center shrink-0">
-                                  <Plug className="w-4 h-4 text-slate-800 dark:text-slate-100" />
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="text-[13.5px] font-semibold text-slate-900 dark:text-white">
-                                    Connect {msg.suggestedCustomConnector}
-                                  </div>
-                                  <p className="text-[12px] text-slate-600 dark:text-slate-400 mt-0.5">
-                                    Add {msg.suggestedCustomConnector} as a custom connector so Agent mode can reference it in workflows.
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={onOpenConnectors}
-                                  className="px-2.5 py-1.5 rounded-lg text-[12px] text-slate-600 dark:text-slate-300 hover:bg-slate-900/6 dark:hover:bg-white/8 cursor-pointer"
-                                >
-                                  Open Connectors
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={exists}
-                                  onClick={() => onAddCustomConnector(msg.suggestedCustomConnector!)}
-                                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[12.5px] font-medium cursor-pointer disabled:cursor-default ${
-                                    exists
-                                      ? 'glass-surface text-emerald-600 dark:text-emerald-400'
-                                      : 'glass-btn-primary'
-                                  }`}
-                                >
-                                  {exists ? (
-                                    <>
-                                      <Check className="w-3.5 h-3.5" />
-                                      <span>Added</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Plus className="w-3.5 h-3.5" />
-                                      <span>Add &amp; Connect</span>
-                                    </>
-                                  )}
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })()}
                       </div>
                     )}
 
@@ -971,7 +844,7 @@ export function ChatView({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Message Prism — type / for commands, attach files, or tap Call..."
+              placeholder="Message BG AI — type / for commands, paste GitHub repos, or tap Call..."
               className="w-full bg-transparent px-1.5 py-1 text-[15px] leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none outline-none max-h-[180px] prism-scroll"
             />
 

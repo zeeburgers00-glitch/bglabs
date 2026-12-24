@@ -3,64 +3,65 @@
 
 @layer base {
   :root {
+    --font-display: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
     --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    /* Light liquid glass palette */
-    --canvas-bg: #e7eef8;
-    --text-primary: #0b1220;
-    --text-secondary: #3f4f66;
-    --text-muted: #5c6f89;
+    /* BG AI — Light porcelain-ice liquid glass palette */
+    --canvas-bg: #eef3fa;
+    --text-primary: #09111f;
+    --text-secondary: #37475e;
+    --text-muted: #586c87;
 
-    --glass-panel-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.54) 0%, rgba(244, 248, 255, 0.34) 100%);
-    --glass-panel-border: rgba(255, 255, 255, 0.58);
-    --glass-panel-highlight: rgba(255, 255, 255, 0.92);
-    --glass-panel-shadow: 0 28px 64px -26px rgba(15, 23, 42, 0.22), 0 6px 20px -8px rgba(15, 23, 42, 0.08);
+    --glass-panel-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.62) 0%, rgba(244, 248, 255, 0.42) 100%);
+    --glass-panel-border: rgba(255, 255, 255, 0.7);
+    --glass-panel-highlight: rgba(255, 255, 255, 0.96);
+    --glass-panel-shadow: 0 28px 64px -26px rgba(15, 23, 42, 0.18), 0 6px 20px -8px rgba(15, 23, 42, 0.06);
 
-    --glass-surface-bg: rgba(255, 255, 255, 0.36);
-    --glass-surface-hover: rgba(255, 255, 255, 0.62);
-    --glass-active-bg: rgba(255, 255, 255, 0.66);
+    --glass-surface-bg: rgba(255, 255, 255, 0.44);
+    --glass-surface-hover: rgba(255, 255, 255, 0.72);
+    --glass-active-bg: rgba(255, 255, 255, 0.78);
 
-    --glass-composer-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.68) 0%, rgba(244, 248, 255, 0.48) 100%);
-    --glass-composer-border: rgba(255, 255, 255, 0.72);
+    --glass-composer-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.76) 0%, rgba(244, 248, 255, 0.56) 100%);
+    --glass-composer-border: rgba(255, 255, 255, 0.84);
 
-    --glass-popover-bg: rgba(250, 252, 255, 0.8);
-    --hairline: rgba(15, 23, 42, 0.085);
+    --glass-popover-bg: rgba(250, 252, 255, 0.88);
+    --hairline: rgba(15, 23, 42, 0.08);
 
-    --accent: #0f172a;
-    --accent-soft: rgba(15, 23, 42, 0.08);
+    --accent: #0b1324;
+    --accent-soft: rgba(14, 165, 233, 0.1);
     --accent-text: #ffffff;
-    --glow-accent: rgba(59, 130, 246, 0.26);
-    --glow-rim: rgba(96, 165, 250, 0.48);
+    --glow-accent: rgba(14, 165, 233, 0.24);
+    --glow-rim: rgba(56, 189, 248, 0.52);
   }
 
   .dark {
-    /* Dark liquid glass palette */
-    --canvas-bg: #05070c;
-    --text-primary: #f5f7fb;
-    --text-secondary: #aebbd0;
-    --text-muted: #7a89a1;
+    /* BG AI — Dark obsidian-slate liquid glass palette */
+    --canvas-bg: #04070e;
+    --text-primary: #f4f7fc;
+    --text-secondary: #a9b9d1;
+    --text-muted: #7688a3;
 
-    --glass-panel-bg: linear-gradient(155deg, rgba(26, 33, 48, 0.48) 0%, rgba(12, 16, 24, 0.38) 100%);
-    --glass-panel-border: rgba(255, 255, 255, 0.14);
-    --glass-panel-highlight: rgba(255, 255, 255, 0.26);
-    --glass-panel-shadow: 0 32px 72px -22px rgba(0, 0, 0, 0.75), 0 8px 24px -8px rgba(0, 0, 0, 0.48);
+    --glass-panel-bg: linear-gradient(155deg, rgba(20, 28, 44, 0.54) 0%, rgba(9, 13, 22, 0.44) 100%);
+    --glass-panel-border: rgba(255, 255, 255, 0.12);
+    --glass-panel-highlight: rgba(255, 255, 255, 0.22);
+    --glass-panel-shadow: 0 34px 76px -22px rgba(0, 0, 0, 0.82), 0 8px 24px -8px rgba(0, 0, 0, 0.52);
 
-    --glass-surface-bg: rgba(255, 255, 255, 0.055);
-    --glass-surface-hover: rgba(255, 255, 255, 0.1);
-    --glass-active-bg: rgba(255, 255, 255, 0.14);
+    --glass-surface-bg: rgba(255, 255, 255, 0.048);
+    --glass-surface-hover: rgba(255, 255, 255, 0.095);
+    --glass-active-bg: rgba(255, 255, 255, 0.12);
 
-    --glass-composer-bg: linear-gradient(160deg, rgba(28, 36, 52, 0.58) 0%, rgba(14, 18, 28, 0.48) 100%);
-    --glass-composer-border: rgba(255, 255, 255, 0.19);
+    --glass-composer-bg: linear-gradient(160deg, rgba(22, 31, 48, 0.64) 0%, rgba(11, 15, 26, 0.54) 100%);
+    --glass-composer-border: rgba(255, 255, 255, 0.16);
 
-    --glass-popover-bg: rgba(16, 21, 32, 0.8);
-    --hairline: rgba(255, 255, 255, 0.1);
+    --glass-popover-bg: rgba(12, 18, 30, 0.88);
+    --hairline: rgba(255, 255, 255, 0.085);
 
     --accent: #f1f5f9;
-    --accent-soft: rgba(241, 245, 249, 0.14);
-    --accent-text: #090c12;
-    --glow-accent: rgba(125, 190, 255, 0.34);
-    --glow-rim: rgba(160, 210, 255, 0.46);
+    --accent-soft: rgba(56, 189, 248, 0.14);
+    --accent-text: #060a12;
+    --glow-accent: rgba(56, 189, 248, 0.3);
+    --glow-rim: rgba(125, 211, 252, 0.46);
   }
 
   html,
@@ -87,13 +88,17 @@
   }
 
   .dark body {
-    letter-spacing: 0.008em;
+    letter-spacing: 0.006em;
   }
 
   code,
   pre,
   .font-mono {
     font-family: var(--font-mono);
+  }
+
+  .font-display {
+    font-family: var(--font-display);
   }
 }
 
@@ -124,44 +129,44 @@
 .liquid-caustic {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(88px);
+  filter: blur(96px);
   pointer-events: none;
   will-change: transform;
 }
 
 .dark .liquid-caustic-a {
-  width: 44vw;
-  height: 44vw;
-  top: -12vw;
-  left: -6vw;
-  background: radial-gradient(circle, rgba(148, 163, 198, 0.16) 0%, transparent 70%);
+  width: 46vw;
+  height: 46vw;
+  top: -14vw;
+  left: -8vw;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, transparent 68%);
   animation: causticFloatA 22s ease-in-out infinite alternate;
 }
 
 .dark .liquid-caustic-b {
-  width: 38vw;
-  height: 38vw;
-  bottom: -10vw;
-  right: -4vw;
-  background: radial-gradient(circle, rgba(125, 152, 184, 0.13) 0%, transparent 70%);
+  width: 42vw;
+  height: 42vw;
+  bottom: -12vw;
+  right: -6vw;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.13) 0%, transparent 68%);
   animation: causticFloatB 26s ease-in-out infinite alternate;
 }
 
 :root:not(.dark) .liquid-caustic-a {
-  width: 46vw;
-  height: 46vw;
+  width: 48vw;
+  height: 48vw;
   top: -14vw;
   left: -6vw;
-  background: radial-gradient(circle, rgba(148, 184, 224, 0.36) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(125, 211, 252, 0.34) 0%, transparent 68%);
   animation: causticFloatA 22s ease-in-out infinite alternate;
 }
 
 :root:not(.dark) .liquid-caustic-b {
-  width: 40vw;
-  height: 40vw;
+  width: 42vw;
+  height: 42vw;
   bottom: -12vw;
   right: -6vw;
-  background: radial-gradient(circle, rgba(196, 212, 232, 0.42) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(165, 180, 252, 0.28) 0%, transparent 68%);
   animation: causticFloatB 26s ease-in-out infinite alternate;
 }
 

@@ -3,6 +3,7 @@ import express, { type Request, type Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import QRCode from 'qrcode';
 import {
   getCatalogWithAvailability,
   syncCatalogFromRepo,
@@ -31,6 +32,12 @@ import {
   researchWebBackground,
   searchWebBackground,
 } from './server/browserTool.ts';
+import {
+  convertHtmlToMarkdown,
+  digestGitHubRepo,
+  searchGitHubRepos,
+} from './server/githubTool.ts';
+import { DESKTOP_BUNDLE_FILES, sanitizeAppUrl } from './server/desktopBundle.ts';
 import type { ActiveConnectorPayload, RouterTask } from './src/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -280,6 +287,117 @@ async function startServer() {
     res.status(result.ok ? 200 : 502).json(result);
   });
 
+  // Live GitHub Repository Search & Gitingest/Repomix-style Repo Digest
+  app.post('/api/github/search', async (req: Request, res: Response) => {
+    const query = req.body && typeof req.body.query === 'string' ? req.body.query.trim() : '';
+    const limit = req.body && typeof req.body.limit === 'number' ? req.body.limit : 12;
+    if (!query) {
+      res.status(400).json({ ok: false, repos: [], totalCount: 0, error: 'Search query is required.' });
+      return;
+    }
+    const result = await searchGitHubRepos(query, limit);
+    res.status(result.ok ? 200 : 502).json(result);
+  });
+
+  app.post('/api/github/digest', async (req: Request, res: Response) => {
+    const repo = req.body && typeof req.body.repo === 'string' ? req.body.repo.trim() : '';
+    if (!repo) {
+      res.status(400).json({ ok: false, languages: [], tree: [], readme: '', digestMarkdown: '', fetchedAt: Date.now(), error: 'Repository URL or owner/repo is required.' });
+      return;
+    }
+    const result = await digestGitHubRepo(repo);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  // MarkItDown-inspired HTML / rich text to clean Markdown converter
+  app.post('/api/tools/markitdown', (req: Request, res: Response) => {
+    const content = req.body && typeof req.body.content === 'string' ? req.body.content : '';
+    if (!content.trim()) {
+      res.status(400).json({ ok: false, error: 'Content is required.' });
+      return;
+    }
+    res.json({ ok: true, markdown: convertHtmlToMarkdown(content) });
+  });
+
+  // Real downloadable BG AI Desktop companion files
+  app.get('/api/desktop/files/:file', (req: Request, res: Response) => {
+    const filename = String(req.params.file || '');
+    const entry = DESKTOP_BUNDLE_FILES.get(filename);
+    if (!entry) {
+      res.status(404).json({ ok: false, error: 'Desktop bundle file not found.' });
+      return;
+    }
+    const queryUrl = typeof req.query.appUrl === 'string' ? req.query.appUrl : undefined;
+    const headerOrigin =
+      typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    const appUrl = sanitizeAppUrl(queryUrl || headerOrigin);
+    const body = entry.build(appUrl);
+    res.setHeader('Content-Type', entry.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(body);
+  });
+
+  // Real scannable WhatsApp QR code generator (PNG data URL via qrcode library)
+  app.post('/api/whatsapp/qr', async (req: Request, res: Response) => {
+    const rawTarget = req.body && typeof req.body.value === 'string' ? req.body.value.trim() : '';
+    if (!rawTarget || rawTarget.length > 1000) {
+      res.status(400).json({ ok: false, error: 'Valid WhatsApp URL or pairing value is required.' });
+      return;
+    }
+    try {
+      const parsed = new URL(rawTarget);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        res.status(400).json({ ok: false, error: 'QR target must be an http/https URL.' });
+        return;
+      }
+      const dataUrl = await QRCode.toDataURL(parsed.toString(), {
+        width: 320,
+        margin: 2,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#06111f', light: '#ffffff' },
+      });
+      res.json({ ok: true, value: parsed.toString(), dataUrl });
+    } catch {
+      res.status(400).json({ ok: false, error: 'Invalid URL for QR code generation.' });
+    }
+  });
+
+  // Live reverse geocoding via OpenStreetMap Nominatim (no API key needed)
+  app.post('/api/location/reverse', async (req: Request, res: Response) => {
+    const lat = Number(req.body?.lat);
+    const lng = Number(req.body?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      res.status(400).json({ ok: false, error: 'Valid latitude and longitude are required.' });
+      return;
+    }
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lng))}&zoom=16`;
+      const upstream = await fetch(url, {
+        headers: { 'User-Agent': 'BG-AI-Desktop/2.0 (location-resolver)' },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!upstream.ok) {
+        res.status(502).json({ ok: false, error: 'Address lookup temporarily unavailable.' });
+        return;
+      }
+      const data = (await upstream.json()) as {
+        display_name?: string;
+        address?: Record<string, string>;
+      };
+      const addr = data.address ?? {};
+      const city = addr.city || addr.town || addr.village || addr.county || addr.state || '';
+      const country = addr.country || '';
+      res.json({
+        ok: true,
+        displayName: data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+        city,
+        country,
+      });
+    } catch {
+      res.status(502).json({ ok: false, error: 'Could not reach reverse geocoding service.' });
+    }
+  });
+
   // Design theme 50-theme catalog & dealer
   app.get('/api/hallmark/themes', (_req: Request, res: Response) => {
     const themes = getHallmarkThemes();
@@ -425,7 +543,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Prism server listening on http://localhost:${PORT}`);
+    console.log(`BG AI server listening on http://localhost:${PORT}`);
   });
 }
 

@@ -191,8 +191,8 @@ export function GmailView({ onSendToChat }: GmailViewProps) {
             <Mail className="w-7 h-7" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-white">
-              Connect Gmail to Prism
+            <h1 className="font-display text-[22px] font-semibold tracking-tight text-slate-900 dark:text-white">
+              Connect Gmail to BG AI
             </h1>
             <p className="text-[13.5px] leading-relaxed text-slate-600 dark:text-slate-400">
               Read and search your live inbox, summarize threads with Multi-Model Fusion, save reply drafts, and send emails with an explicit confirmation prompt before anything goes out.

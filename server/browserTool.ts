@@ -164,7 +164,7 @@ export async function fetchWebPage(rawUrl: string): Promise<BrowserFetchResult> 
       method: 'GET',
       redirect: 'manual',
       headers: {
-        'User-Agent': 'PrismWorkspaceReader/1.0',
+        'User-Agent': 'BGAIBrowser/1.0',
         Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9',
       },
       signal: controller.signal,
@@ -183,7 +183,7 @@ export async function fetchWebPage(rawUrl: string): Promise<BrowserFetchResult> 
           method: 'GET',
           redirect: 'error',
           headers: {
-            'User-Agent': 'PrismWorkspaceReader/1.0',
+            'User-Agent': 'BGAIBrowser/1.0',
             Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9',
           },
           signal: controller.signal,
@@ -315,7 +315,7 @@ async function searchDuckDuckGoHtml(query: string, maxResults: number): Promise<
       method: 'GET',
       headers: {
         'User-Agent':
-          'Mozilla/5.0 (compatible; PrismBackgroundBrowser/1.0; +https://example.com)',
+          'Mozilla/5.0 (compatible; BGAIBackgroundBrowser/1.0; +https://example.com)',
         Accept: 'text/html,application/xhtml+xml',
       },
       signal: controller.signal,
@@ -356,7 +356,7 @@ async function searchWikipediaOpenSearch(query: string, maxResults: number): Pro
     const res = await fetch(url, {
       method: 'GET',
       headers: {
-        'User-Agent': 'PrismBackgroundBrowser/1.0',
+        'User-Agent': 'BGAIBackgroundBrowser/1.0',
         Accept: 'application/json',
       },
       signal: controller.signal,

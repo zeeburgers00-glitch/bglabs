@@ -99,7 +99,7 @@ export function AuthModal() {
               {needsEmailVerification
                 ? 'Verify your email'
                 : tab === 'login'
-                  ? 'Sign in to Prism'
+                  ? 'Sign in to BG AI'
                   : 'Create your account'}
             </h2>
             <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-1">

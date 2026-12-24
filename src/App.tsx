@@ -12,16 +12,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import type {
-  ActiveConnectorPayload,
   ActivePersona,
   AppView,
   ChatMediaItem,
   ChatMessage,
   ChatMode,
   CompareRecord,
-  ConnectorInfo,
   Conversation,
-  CustomConnector,
   ImageAttachment,
   ProviderInfo,
   RouterTask,
@@ -34,20 +31,15 @@ import {
   loadArtifacts,
   loadCompareHistory,
   loadConversations,
-  loadCustomConnectors,
-  loadEnabledConnectorIds,
   loadSelection,
   loadTheme,
   saveArtifacts,
   saveCompareHistory,
   saveConversations,
-  saveCustomConnectors,
-  saveEnabledConnectorIds,
   saveSelection,
   saveTheme,
 } from './utils/storage.ts';
 import { streamChatRequest } from './utils/stream.ts';
-import { detectMentionedConnectors } from './utils/connectorMatch.ts';
 import { SidebarLeft } from './components/SidebarLeft.tsx';
 import { SidebarRight } from './components/SidebarRight.tsx';
 import { ChatView } from './components/ChatView.tsx';
@@ -64,7 +56,8 @@ import {
 import { ToolkitView } from './components/ToolkitView.tsx';
 import { VoiceCallModal } from './components/VoiceCallModal.tsx';
 import { ControlView } from './components/ControlView.tsx';
-import { ConnectorsView } from './components/ConnectorsView.tsx';
+import { DesktopView } from './components/DesktopView.tsx';
+import { GitHubLabView } from './components/GitHubLabView.tsx';
 import { CompareView } from './components/CompareView.tsx';
 import { RouterView } from './components/RouterView.tsx';
 import { ProvidersView } from './components/ProvidersView.tsx';
@@ -111,6 +104,7 @@ export default function App() {
   } = useAuth();
   const [theme, setTheme] = useState<'dark' | 'light'>(() => loadTheme());
   const [view, setView] = useState<AppView>('chat');
+  const [desktopTab, setDesktopTab] = useState<'companion' | 'whatsapp' | 'location' | 'pc' | 'pro'>('companion');
 
   const [leftOpen, setLeftOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 900 : true,
@@ -139,13 +133,6 @@ export default function App() {
   const [editingArtifact, setEditingArtifact] = useState<WorkspaceArtifact | null>(null);
 
   const [compareHistory, setCompareHistory] = useState<CompareRecord[]>(() => loadCompareHistory());
-  const [connectors, setConnectors] = useState<ConnectorInfo[]>([]);
-  const [enabledConnectorIds, setEnabledConnectorIds] = useState<string[]>(() =>
-    loadEnabledConnectorIds(),
-  );
-  const [customConnectors, setCustomConnectors] = useState<CustomConnector[]>(() =>
-    loadCustomConnectors(),
-  );
   const [activePersona, setActivePersona] = useState<ActivePersona | null>(null);
   const [agentMemories, setAgentMemories] = useState<AgentMemoryItem[]>(() => loadAgentMemories());
   const [agentAutomations, setAgentAutomations] = useState<AgentAutomationItem[]>(() =>
@@ -179,14 +166,6 @@ export default function App() {
   useEffect(() => {
     saveCompareHistory(compareHistory);
   }, [compareHistory]);
-
-  useEffect(() => {
-    saveEnabledConnectorIds(enabledConnectorIds);
-  }, [enabledConnectorIds]);
-
-  useEffect(() => {
-    saveCustomConnectors(customConnectors);
-  }, [customConnectors]);
 
   useEffect(() => {
     saveAgentMemories(agentMemories);
@@ -231,22 +210,9 @@ export default function App() {
     }
   }, []);
 
-  const fetchConnectors = useCallback(async () => {
-    try {
-      const cRes = await fetch('/api/connectors');
-      if (cRes.ok) {
-        const data = (await cRes.json()) as { connectors?: ConnectorInfo[] };
-        if (Array.isArray(data.connectors)) setConnectors(data.connectors);
-      }
-    } catch {
-      // ignore transient error
-    }
-  }, []);
-
   useEffect(() => {
     void fetchProviders();
-    void fetchConnectors();
-  }, [fetchProviders, fetchConnectors]);
+  }, [fetchProviders]);
 
   // Global keyboard shortcuts & click-outside for title menu
   useEffect(() => {
@@ -282,71 +248,6 @@ export default function App() {
     () => providers.filter((p) => p.available).length,
     [providers],
   );
-
-  const activeConnectors = useMemo<ActiveConnectorPayload[]>(() => {
-    const enabledSet = new Set(enabledConnectorIds);
-    const builtin = connectors
-      .filter((c) => enabledSet.has(c.id))
-      .map((c) => ({
-        id: c.id,
-        name: c.name,
-        category: c.category,
-        description: c.description,
-        capabilities: c.capabilities,
-        envKeys: c.envKeys,
-        configured: c.configured,
-      }));
-    const custom = customConnectors
-      .filter((c) => c.enabled)
-      .map((c) => ({
-        id: c.id,
-        name: c.name,
-        category: c.category,
-        description: c.description,
-        capabilities: c.capabilities,
-        envKeys: c.envKeys,
-        configured: false,
-      }));
-    return [...builtin, ...custom];
-  }, [connectors, enabledConnectorIds, customConnectors]);
-
-  const enabledConnectorCount = activeConnectors.length;
-
-  const handleToggleConnector = useCallback((id: string) => {
-    const isCustom = customConnectors.some((c) => c.id === id);
-    if (isCustom) {
-      setCustomConnectors((prev) =>
-        prev.map((c) => (c.id === id ? { ...c, enabled: !c.enabled } : c)),
-      );
-      return;
-    }
-    setEnabledConnectorIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  }, [customConnectors]);
-
-  const handleAddCustomConnectorFromChat = useCallback((name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    setCustomConnectors((prev) => {
-      if (prev.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())) {
-        return prev.map((c) =>
-          c.name.toLowerCase() === trimmed.toLowerCase() ? { ...c, enabled: true } : c,
-        );
-      }
-      const next: CustomConnector = {
-        id: createId('conn'),
-        name: trimmed,
-        category: 'Custom',
-        description: `Custom ${trimmed} connector added from chat.`,
-        envKeys: [],
-        capabilities: ['Workflow integration', 'Agent context'],
-        enabled: true,
-        createdAt: Date.now(),
-      };
-      return [next, ...prev];
-    });
-  }, []);
 
   const handleNewChat = useCallback(() => {
     abortRef.current?.abort();
@@ -438,10 +339,6 @@ export default function App() {
       const mod = isAuto ? undefined : prov?.models.find((m) => m.id === targetModelId);
       const assistantMsgId = createId('msg');
 
-      const lastUserText =
-        [...historyMessages].reverse().find((m) => m.role === 'user')?.content ?? '';
-      const matched = detectMentionedConnectors(lastUserText, connectors, customConnectors);
-
       const placeholder: ChatMessage = {
         id: assistantMsgId,
         role: 'assistant',
@@ -453,8 +350,6 @@ export default function App() {
         modelName: isAuto ? 'Auto Brain' : mod?.name ?? targetModelId,
         traces: [],
         thoughtText: '',
-        suggestedConnectorIds: matched.connectorIds.length > 0 ? matched.connectorIds : undefined,
-        suggestedCustomConnector: matched.customPromptName,
       };
 
       setConversations((prev) =>
@@ -509,7 +404,7 @@ export default function App() {
             mode,
             task: routerTask,
             systemPrompt: combinedSystemPrompt,
-            activeConnectors,
+            activeConnectors: [],
             messages: historyMessages
               .filter((m) => !m.error && m.content.trim())
               .map((m) => ({ role: m.role, content: m.content })),
@@ -592,7 +487,7 @@ export default function App() {
         }
       }
     },
-    [mode, providers, routerTask, activePersona, agentMemories, activeConnectors, connectors, customConnectors],
+    [mode, providers, routerTask, activePersona, agentMemories],
   );
 
   const handleSend = useCallback(
@@ -786,16 +681,18 @@ export default function App() {
   );
 
   const topTitle =
-    view === 'memory'
-      ? 'Memory & Automations'
-      : view === 'gmail'
+    view === 'desktop'
+      ? 'BG AI Desktop Live'
+      : view === 'memory'
+        ? 'Memory & Automations'
+        : view === 'gmail'
         ? 'Gmail Workspace'
         : view === 'toolkit'
           ? 'Calls & WhatsApp'
           : view === 'control'
             ? 'Browser & PC'
-            : view === 'connectors'
-              ? 'Connectors'
+            : view === 'github'
+              ? 'GitHub Lab & Patterns'
               : view === 'compare'
                 ? 'Compare Models'
                 : view === 'router'
@@ -804,7 +701,7 @@ export default function App() {
                     ? 'Providers'
                     : view === 'admin'
                       ? 'Admin Console'
-                      : activeConversation?.title ?? 'Super Agent';
+                      : activeConversation?.title ?? 'BG AI';
 
   if (isBlocked) {
     return <BlockedAccountScreen />;
@@ -857,7 +754,6 @@ export default function App() {
             onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             providerCount={providers.length}
             readyCount={readyCount}
-            enabledConnectorCount={enabledConnectorCount}
             isAdmin={isAdmin}
             userEmail={user?.email ?? null}
             userDisplayName={profile?.displayName ?? user?.displayName ?? null}
@@ -905,7 +801,6 @@ export default function App() {
                 onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
                 providerCount={providers.length}
                 readyCount={readyCount}
-                enabledConnectorCount={enabledConnectorCount}
                 isAdmin={isAdmin}
                 userEmail={user?.email ?? null}
                 userDisplayName={profile?.displayName ?? user?.displayName ?? null}
@@ -994,6 +889,19 @@ export default function App() {
               )}
               <button
                 type="button"
+                onClick={() => {
+                  setDesktopTab('pro');
+                  setView('desktop');
+                }}
+                title="Download BG AI Desktop v3.5 Full Installer & Pro Lab"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/24 border border-sky-400/35 text-sky-700 dark:text-sky-300 text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Download Desktop</span>
+                <span className="sm:hidden">App</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setVoiceCallOpen(true)}
                 aria-label="Start AI Voice Call"
                 title="Start Live AI Voice Call"
@@ -1042,12 +950,6 @@ export default function App() {
                 onRouterTaskChange={setRouterTask}
                 activePersona={activePersona}
                 onClearPersona={() => setActivePersona(null)}
-                connectors={connectors}
-                customConnectors={customConnectors}
-                enabledConnectorIds={enabledConnectorIds}
-                onToggleConnector={handleToggleConnector}
-                onAddCustomConnector={handleAddCustomConnectorFromChat}
-                onOpenConnectors={() => setView('connectors')}
                 onSend={handleSend}
                 onStop={() => {
                   abortRef.current?.abort();
@@ -1062,8 +964,14 @@ export default function App() {
                 onConnectGmail={connectGmail}
                 onOpenGmail={() => setView('gmail')}
                 onOpenAgentSquad={() => setAgentSquadOpen(true)}
+                onOpenDesktop={(tab) => {
+                  setDesktopTab(tab ?? 'companion');
+                  setView('desktop');
+                }}
               />
             )}
+
+            {view === 'desktop' && <DesktopView defaultTab={desktopTab} />}
 
             {view === 'memory' && (
               <MemoryAutomationsView
@@ -1120,26 +1028,14 @@ export default function App() {
 
             {view === 'admin' && <AdminView />}
 
-            {view === 'connectors' && (
-              <ConnectorsView
-                connectors={connectors}
-                enabledIds={enabledConnectorIds}
-                onToggleEnabled={handleToggleConnector}
-                customConnectors={customConnectors}
-                onSaveCustomConnectors={setCustomConnectors}
-                onRefresh={fetchConnectors}
-                onAskAgent={(connectorName, envKeys) => {
-                  const envNote =
-                    envKeys.length > 0
-                      ? `reading credentials strictly from process.env (${envKeys.join(', ')})`
-                      : 'with clean environment-variable config';
+            {view === 'github' && (
+              <GitHubLabView
+                onSendToChat={(prompt) => {
                   setView('chat');
                   setMode('agent');
-                  handleSend(
-                    `Design a production-ready integration workflow for ${connectorName} ${envNote}. Include error handling, retry logic, and copy-ready code or n8n JSON.`,
-                    null,
-                  );
+                  handleSend(prompt, null);
                 }}
+                onSaveSnippet={handleSaveSnippet}
               />
             )}
 
@@ -1251,11 +1147,11 @@ export default function App() {
       <VoiceCallModal
         open={voiceCallOpen}
         onClose={() => setVoiceCallOpen(false)}
-        activeConnectors={activeConnectors}
+        activeConnectors={[]}
         onSaveTranscript={handleSaveVoiceTranscript}
       />
 
-      {/* Searchable 683+ Specialist Agent Roster */}
+      {/* Searchable 691+ Specialist Agent Roster */}
       <AgentSquadModal
         open={agentSquadOpen}
         onClose={() => setAgentSquadOpen(false)}

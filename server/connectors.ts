@@ -109,7 +109,7 @@ export const BUILTIN_CONNECTORS: ConnectorCatalogDef[] = [
     id: 'gmail',
     name: 'Gmail',
     category: 'Automation & Storage',
-    description: 'Read, search, draft, and send Gmail messages directly inside Prism with one-click Google Connect and send confirmations.',
+    description: 'Read, search, draft, and send Gmail messages directly inside BG AI with one-click Google Connect and send confirmations.',
     docsUrl: 'https://developers.google.com/gmail/api',
     envKeys: [],
     capabilities: ['Read inbox', 'Search emails', 'AI reply drafts', 'Confirmed sending'],
@@ -357,7 +357,7 @@ export async function verifyConnector(id: string): Promise<ConnectorVerifyResult
       headers = {
         Authorization: `Bearer ${process.env.GITHUB_TOKEN?.trim()}`,
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'prism-workspace',
+        'User-Agent': 'bg-ai-workspace',
       };
       break;
     case 'vercel':

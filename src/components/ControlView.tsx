@@ -46,7 +46,7 @@ interface ControlViewProps {
   onAnalyzeScreen: (attachment: ImageAttachment, prompt: string) => void;
 }
 
-const POWERSHELL_BRIDGE_SCRIPT = String.raw`# Prism Local Windows Companion Bridge
+const POWERSHELL_BRIDGE_SCRIPT = String.raw`# BG AI Local Windows Companion Bridge
 # Runs strictly on loopback (127.0.0.1:4789) with a random per-session Bearer token.
 # Automatically copies the token to your Windows clipboard on startup.
 # Only safe allowlisted actions are exposed (/status, /sysinfo, /open-url). No arbitrary shell execution.
@@ -73,12 +73,12 @@ $Listener.Start()
 
 Write-Host ""
 Write-Host "=====================================================" -ForegroundColor Cyan
-Write-Host " Prism PC Companion Bridge is LIVE at $Prefix" -ForegroundColor Cyan
+Write-Host " BG AI PC Companion Bridge is LIVE at $Prefix" -ForegroundColor Cyan
 Write-Host "=====================================================" -ForegroundColor Cyan
 Write-Host "Session Token (already copied to your clipboard!):" -ForegroundColor Yellow
 Write-Host "  $Token" -ForegroundColor Green
 Write-Host ""
-Write-Host "In Prism -> Browser & PC -> PC PowerShell -> click 'Paste & Connect'." -ForegroundColor White
+Write-Host "In BG AI -> Browser & PC -> PC PowerShell -> click 'Paste & Connect'." -ForegroundColor White
 Write-Host "Keep this window open while connected. Press Ctrl+C to stop." -ForegroundColor DarkGray
 Write-Host ""
 
@@ -176,15 +176,15 @@ finally {
 `;
 
 const BAT_LAUNCHER_SCRIPT = `@echo off
-title Prism PC Companion Bridge
-echo Starting Prism PC Companion Bridge...
+title BG AI PC Companion Bridge
+echo Starting BG AI PC Companion Bridge...
 cd /d "%~dp0"
-if not exist "prism-pc-bridge.ps1" (
-  echo ERROR: Put prism-pc-bridge.ps1 in the same folder as start-prism-pc.bat!
+if not exist "bg-ai-pc-bridge.ps1" (
+  echo ERROR: Put bg-ai-pc-bridge.ps1 in the same folder as start-bg-ai-pc.bat!
   pause
   exit /b 1
 )
-powershell.exe -NoLogo -ExecutionPolicy Bypass -File "%~dp0prism-pc-bridge.ps1"
+powershell.exe -NoLogo -ExecutionPolicy Bypass -File "%~dp0bg-ai-pc-bridge.ps1"
 pause
 `;
 
@@ -250,7 +250,7 @@ export function ControlView({ onSendToChat, onAnalyzeScreen }: ControlViewProps)
     setScreenError(null);
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
       setScreenError(
-        'Live screen sharing is not supported in this browser. Open Prism in desktop Chrome, Edge, or Firefox.',
+        'Live screen sharing is not supported in this browser. Open BG AI in desktop Chrome, Edge, or Firefox.',
       );
       return;
     }
@@ -414,7 +414,7 @@ export function ControlView({ onSendToChat, onAnalyzeScreen }: ControlViewProps)
     }
     if (!activeToken) {
       setBridgeStatus('error');
-      setBridgeError('Paste the session token shown when you run start-prism-pc.bat.');
+      setBridgeError('Paste the session token shown when you run start-bg-ai-pc.bat.');
       return;
     }
     if (endpoint === '/open-url') {
@@ -449,7 +449,7 @@ export function ControlView({ onSendToChat, onAnalyzeScreen }: ControlViewProps)
     } catch {
       setBridgeStatus('error');
       setBridgeError(
-        'Not connected. Confirm start-prism-pc.bat is running locally on your Windows PC. Note: some browsers block http://127.0.0.1 calls from an https:// origin.',
+        'Not connected. Confirm start-bg-ai-pc.bat is running locally on your Windows PC. Note: some browsers block http://127.0.0.1 calls from an https:// origin.',
       );
     } finally {
       setBridgeBusy(false);
@@ -460,7 +460,7 @@ export function ControlView({ onSendToChat, onAnalyzeScreen }: ControlViewProps)
     try {
       const pasted = (await navigator.clipboard.readText()).trim();
       if (!pasted) {
-        setBridgeError('Clipboard is empty. Run start-prism-pc.bat first so it copies the token.');
+        setBridgeError('Clipboard is empty. Run start-bg-ai-pc.bat first so it copies the token.');
         return;
       }
       setBridgeToken(pasted);
@@ -663,7 +663,7 @@ export function ControlView({ onSendToChat, onAnalyzeScreen }: ControlViewProps)
                 <p className="text-[12px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                   <span>
-                    Searches the live web, opens top public pages in parallel in the background, strips scripts safely, and feeds clean text directly to Prism Agent chat.
+                    Searches the live web, opens top public pages in parallel in the background, strips scripts safely, and feeds clean text directly to BG AI chat.
                   </span>
                 </p>
               </form>
@@ -858,7 +858,7 @@ export function ControlView({ onSendToChat, onAnalyzeScreen }: ControlViewProps)
                     Super-Easy Windows .bat + PowerShell Connection
                   </div>
                   <p>
-                    1. Download <strong>both files</strong> into the same folder. &nbsp;2. Double-click <strong>start-prism-pc.bat</strong> (it copies the session token automatically). &nbsp;3. Click <strong>Paste &amp; Connect</strong> below.
+                    1. Download <strong>both files</strong> into the same folder. &nbsp;2. Double-click <strong>start-bg-ai-pc.bat</strong> (it copies the session token automatically). &nbsp;3. Click <strong>Paste &amp; Connect</strong> below.
                   </p>
                   <p className="text-[12px] text-slate-500 dark:text-slate-400">
                     Runs strictly locally on <span className="font-mono">127.0.0.1:4789</span> with safe allowlisted actions only (<span className="font-mono">/status</span>, <span className="font-mono">/sysinfo</span>, <span className="font-mono">/open-url</span>) — no arbitrary shell commands can be run from the cloud.
@@ -869,19 +869,19 @@ export function ControlView({ onSendToChat, onAnalyzeScreen }: ControlViewProps)
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => downloadFile(BAT_LAUNCHER_SCRIPT, 'start-prism-pc.bat')}
+                  onClick={() => downloadFile(BAT_LAUNCHER_SCRIPT, 'start-bg-ai-pc.bat')}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12.5px] font-medium glass-btn-primary cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>1. Download start-prism-pc.bat</span>
+                  <span>1. Download start-bg-ai-pc.bat</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => downloadFile(POWERSHELL_BRIDGE_SCRIPT, 'prism-pc-bridge.ps1')}
+                  onClick={() => downloadFile(POWERSHELL_BRIDGE_SCRIPT, 'bg-ai-pc-bridge.ps1')}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12.5px] font-medium glass-surface glass-surface-interactive text-slate-900 dark:text-white cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>2. Download prism-pc-bridge.ps1</span>
+                  <span>2. Download bg-ai-pc-bridge.ps1</span>
                 </button>
                 <button
                   type="button"

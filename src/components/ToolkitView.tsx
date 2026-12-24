@@ -179,7 +179,7 @@ export function ToolkitView({ onOpenVoiceCall, onSendToChat }: ToolkitViewProps)
   >('json');
 
   const [csvText, setCsvText] = useState('name,role,city\nAli,Creator,Lahore\nSara,Designer,Karachi\nOmar,Developer,Islamabad');
-  const [jsonInput, setJsonInput] = useState('{\n  "app": "Prism",\n  "fusion": true,\n  "tools": 23\n}');
+  const [jsonInput, setJsonInput] = useState('{\n  "app": "BG AI",\n  "fusion": true,\n  "tools": 25\n}');
   const [jsonStatus, setJsonStatus] = useState<{ ok: boolean; msg: string } | null>(null);
 
   const [textBox, setTextBox] = useState('');
@@ -188,11 +188,11 @@ export function ToolkitView({ onOpenVoiceCall, onSendToChat }: ToolkitViewProps)
 
   const [regexPattern, setRegexPattern] = useState('\\b[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}\\b');
   const [regexFlags, setRegexFlags] = useState('gi');
-  const [regexSample, setRegexSample] = useState('Contact hello@example.com or support@prism.app for updates.');
+  const [regexSample, setRegexSample] = useState('Contact hello@example.com or support@bgai.app for updates.');
 
   const [mdInput, setMdInput] = useState('# Launch Checklist\n\n- **WhatsApp** link ready\n- Voice call tested\n- Backups exported');
 
-  const [cryptoInput, setCryptoInput] = useState('Hello Prism');
+  const [cryptoInput, setCryptoInput] = useState('Hello BG AI');
   const [base64Out, setBase64Out] = useState('');
   const [sha256Out, setSha256Out] = useState('');
   const [uuids, setUuids] = useState<string[]>([]);
@@ -441,7 +441,7 @@ export function ToolkitView({ onOpenVoiceCall, onSendToChat }: ToolkitViewProps)
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'prism-note.html';
+    a.download = 'bg-ai-note.html';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -457,13 +457,13 @@ export function ToolkitView({ onOpenVoiceCall, onSendToChat }: ToolkitViewProps)
         if (v !== null) dump[k] = v;
       }
     }
-    const blob = new Blob([JSON.stringify({ app: 'prism', exportedAt: Date.now(), data: dump }, null, 2)], {
+    const blob = new Blob([JSON.stringify({ app: 'bg-ai', exportedAt: Date.now(), data: dump }, null, 2)], {
       type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `prism-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `bg-ai-backup-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -573,7 +573,7 @@ export function ToolkitView({ onOpenVoiceCall, onSendToChat }: ToolkitViewProps)
                   Live AI Voice-to-Voice Call
                 </h2>
                 <p className="text-[13px] text-slate-600 dark:text-slate-400 max-w-2xl">
-                  Hands-free continuous conversation: speak in English, Urdu, Hindi, or Arabic — Prism listens, thinks with multi-model routing, and speaks back automatically.
+                  Hands-free continuous conversation: speak in English, Urdu, Hindi, or Arabic — BG AI listens, thinks with multi-model routing, and speaks back automatically.
                 </p>
               </div>
               <button
@@ -582,7 +582,7 @@ export function ToolkitView({ onOpenVoiceCall, onSendToChat }: ToolkitViewProps)
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-[13.5px] font-semibold shadow-lg shadow-emerald-500/20 transition-colors cursor-pointer shrink-0"
               >
                 <PhoneCall className="w-4 h-4" />
-                <span>Call Prism Now</span>
+                <span>Call BG AI Now</span>
               </button>
             </div>
 
@@ -1220,7 +1220,7 @@ export function ToolkitView({ onOpenVoiceCall, onSendToChat }: ToolkitViewProps)
                 Full Workspace Backup &amp; Restore
               </h2>
               <p className="text-[13px] text-slate-600 dark:text-slate-400">
-                Export all your local chats, saved notes, snippets, custom connectors, and call history as one JSON file, or restore anytime.
+                Export all your local chats, saved notes, snippets, memories, and call history as one JSON file, or restore anytime.
               </p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={exportBackup} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl glass-btn-primary text-[13px] font-medium cursor-pointer">
@@ -1240,11 +1240,11 @@ export function ToolkitView({ onOpenVoiceCall, onSendToChat }: ToolkitViewProps)
               <div className="flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-sky-500" />
                 <h2 className="text-[15px] font-semibold text-slate-900 dark:text-white">
-                  Install Prism on Phone / Desktop
+                  Install BG AI on Phone / Desktop
                 </h2>
               </div>
               <p className="text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                Open your browser menu (Chrome/Edge: <strong>Install App</strong> · iPhone Safari: <strong>Share → Add to Home Screen</strong>) to launch Prism full-screen like a native app.
+                Open your browser menu (Chrome/Edge: <strong>Install App</strong> · iPhone Safari: <strong>Share → Add to Home Screen</strong>) to launch BG AI full-screen like a native app.
               </p>
               <div className="pt-2 border-t border-slate-900/6 dark:border-white/8 space-y-1.5 text-[12.5px] text-slate-700 dark:text-slate-300">
                 <div className="flex justify-between"><span>Search chats</span><kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded glass-active">Ctrl / ⌘ + K</kbd></div>

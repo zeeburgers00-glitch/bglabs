@@ -105,7 +105,7 @@ export type ChatMode = 'agent' | 'chat';
 
 export type RouterTask = 'assistant' | 'fusion' | 'coding' | 'research' | 'quick';
 
-export type AppView = 'chat' | 'memory' | 'gmail' | 'toolkit' | 'control' | 'connectors' | 'compare' | 'router' | 'providers' | 'admin';
+export type AppView = 'chat' | 'desktop' | 'github' | 'memory' | 'gmail' | 'toolkit' | 'control' | 'compare' | 'router' | 'providers' | 'admin';
 
 export interface ProviderUsageMetrics {
   providerId: string;

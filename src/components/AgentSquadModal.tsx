@@ -37,7 +37,7 @@ export function AgentSquadModal({
   const [loading, setLoading] = useState(false);
   const [skills, setSkills] = useState<SkillApiItem[]>([]);
   const [totalMatched, setTotalMatched] = useState(0);
-  const [catalogTotal, setCatalogTotal] = useState(683);
+  const [catalogTotal, setCatalogTotal] = useState(691);
   const [categories, setCategories] = useState<SkillCategoryCount[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [discovering, setDiscovering] = useState(false);
